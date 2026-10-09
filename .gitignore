@@ -1,0 +1,45 @@
+# Local libraries, narration, models, private connection state, and logs.
+/data/
+/output/
+/tmp/
+*.log
+*.db
+*.sqlite
+*.sqlite3
+*.epub
+*.pdf
+*.wav
+*.m4a
+*.mp3
+*.aac
+*.zip
+
+# Local configuration and credentials.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.mobileprovision
+*.provisionprofile
+.DS_Store
+
+# Dependencies and build products. dist/ contains maintained web source.
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+node_modules/
+.build/
+build/
+DerivedData/
+*.xcarchive
+*.ipa
+xcuserdata/
+*.xcuserstate
+
+# Reproduce this icon from scripts/create_app_icon.swift.
+/ios/Margin/Assets.xcassets/AppIcon.appiconset/AppIcon.png
