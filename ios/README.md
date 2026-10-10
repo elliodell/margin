@@ -37,7 +37,7 @@ connected; fully downloaded books can play offline.
 
 Returning to the library preserves playback. Double-tap text to listen from a
 passage; hold to select text. The skip controls move 15 seconds within the active
-section. In highlight mode, remote Pause captures surrounding text; use the app's
+section. The speed button opens a dial from 0.5× to 3× in 0.1× steps. In highlight mode, remote Pause captures surrounding text; use the app's
 Pause control to pause, or disable highlight mode for ordinary remote controls.
 
 The reader uses normalized text, SMIL-derived timing, and compressed audio from

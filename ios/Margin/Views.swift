@@ -180,6 +180,7 @@ struct PlayerControls: View {
     let capture: () -> Void
     @State private var scrubbing = false
     @State private var seek = 0.0
+    @State private var speedDial = false
     var body: some View {
         VStack(spacing: 10) {
             Slider(value: Binding(get: { scrubbing ? seek : player.time }, set: { seek = $0 }), in: 0...max(1, player.duration), onEditingChanged: { active in
@@ -191,7 +192,7 @@ struct PlayerControls: View {
                 Text(clockText(player.duration))
             }.font(.caption.monospacedDigit()).foregroundStyle(.secondary)
             HStack(spacing: 22) {
-                Menu { ForEach([0.75, 1, 1.25, 1.5, 1.75, 2, 2.5], id: \.self) { speed in Button("\(speed.formatted())×") { player.changeSpeed(speed) } } } label: { Text("\(player.speed.formatted())×").font(.subheadline.monospacedDigit()) }.accessibilityLabel("Playback speed")
+                Button { speedDial = true } label: { Text("\(player.speed.formatted())×").font(.subheadline.monospacedDigit()) }.accessibilityLabel("Playback speed \(player.speed.formatted())×").accessibilityHint("Opens the speed dial")
                 Button { player.skip(-15) } label: { Image(systemName: "gobackward.15") }.disabled(player.timing == nil).accessibilityLabel("Back 15 seconds")
                 Button(action: capture) { Image(systemName: "highlighter").font(.title2).frame(width: 62, height: 54).background(Color(red: 0.87, green: 0.93, blue: 0.71), in: Capsule()) }.accessibilityLabel("Highlight surrounding paragraphs").disabled(player.timing == nil)
                 Button { player.toggle() } label: { Image(systemName: player.playing || player.loading ? "pause.fill" : "play.fill").font(.title2).frame(width: 28) }.accessibilityLabel(player.playing || player.loading ? "Pause" : "Play")
@@ -208,6 +209,38 @@ struct PlayerControls: View {
                 .accessibilityElement(children: .combine).accessibilityIdentifier("remainingTime")
                 .padding(.bottom, 5)
         }.padding(.horizontal, 22).padding(.top, 12).background(.regularMaterial)
+        .sheet(isPresented: $speedDial) { SpeedDialView(player: player) }
+    }
+}
+
+struct SpeedDialView: View {
+    @ObservedObject var player: NarrationPlayer
+    @Environment(\.dismiss) private var dismiss
+    @State private var dragging = false
+    @State private var draft = 1.0
+    private var shown: Double { dragging ? draft : player.speed }
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 16) {
+                Text("\(shown.formatted())×").font(.system(size: 40, weight: .semibold, design: .rounded).monospacedDigit())
+                    .contentTransition(.numericText()).accessibilityHidden(true)
+                HStack(spacing: 14) {
+                    Button { player.changeSpeed(player.speed - 0.1) } label: { Image(systemName: "minus.circle").font(.title2) }
+                        .accessibilityLabel("Slower by 0.1").disabled(player.speed <= playbackSpeedRange.lowerBound)
+                    // Dragging previews the value; the rate changes once the finger lifts, like scrubbing.
+                    Slider(value: Binding(get: { shown }, set: { draft = $0 }), in: playbackSpeedRange, step: 0.1,
+                           label: { Text("Playback speed") }, minimumValueLabel: { Text("0.5×").font(.caption) }, maximumValueLabel: { Text("3×").font(.caption) },
+                           onEditingChanged: { active in if active { draft = player.speed }; dragging = active; if !active { player.changeSpeed(draft) } })
+                        .accessibilityValue("\(shown.formatted())×")
+                    Button { player.changeSpeed(player.speed + 0.1) } label: { Image(systemName: "plus.circle").font(.title2) }
+                        .accessibilityLabel("Faster by 0.1").disabled(player.speed >= playbackSpeedRange.upperBound)
+                }.buttonStyle(.plain)
+                Text("Steps of 0.1×, from 0.5× to 3×. Your speed is remembered on this device and shared with your other devices.")
+                    .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            }.padding(.horizontal, 24).padding(.top, 8).frame(maxHeight: .infinity, alignment: .top)
+            .navigationTitle("Playback speed").navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+        }.presentationDetents([.height(300)]).presentationDragIndicator(.visible)
     }
 }
 

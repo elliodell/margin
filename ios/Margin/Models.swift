@@ -174,6 +174,12 @@ struct TextOffsets {
     func substring(_ text: String, _ range: Range<Int>) -> String { (text as NSString).substring(with: self.range(range.lowerBound, range.upperBound)) }
 }
 func milliseconds() -> Double { Date().timeIntervalSince1970 * 1000 }
+let playbackSpeedRange = 0.5...3.0
+/// The speed dial moves in tenths of the normal rate within the player's range.
+func normalizedPlaybackSpeed(_ value: Double) -> Double {
+    guard value.isFinite else { return 1 }
+    return (min(playbackSpeedRange.upperBound, max(playbackSpeedRange.lowerBound, value)) * 10).rounded() / 10
+}
 func remainingListeningTime(duration: Double, time: Double, speed: Double) -> Double {
     guard duration.isFinite, time.isFinite else { return 0 }
     let rate = speed.isFinite && speed > 0 ? speed : 1
