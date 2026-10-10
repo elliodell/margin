@@ -187,7 +187,7 @@ import Combine
         wordIndex = timing?.index(at: time); seekRevision += 1; savePosition(); updateNowPlaying()
     }
     func changeSpeed(_ value: Double, updatedAt: Double = milliseconds()) {
-        speed = min(3, max(0.5, value)); UserDefaults.standard.set(speed, forKey: "playbackSpeed")
+        speed = normalizedPlaybackSpeed(value); UserDefaults.standard.set(speed, forKey: "playbackSpeed")
         UserDefaults.standard.set(updatedAt, forKey: "playbackSpeedUpdatedAt")
         if wantsPlayback { audio.rate = Float(speed) }; savePosition(); updateNowPlaying()
     }

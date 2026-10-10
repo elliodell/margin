@@ -42,6 +42,14 @@ final class CoreTests: XCTestCase {
             }
         }
     }
+    func testPlaybackSpeedSnapsToTenthsInsideThePlayerRange() {
+        XCTAssertEqual(normalizedPlaybackSpeed(1.25), 1.3)
+        XCTAssertEqual(normalizedPlaybackSpeed(1.7000000001), 1.7)
+        XCTAssertEqual(normalizedPlaybackSpeed(0.2), 0.5)
+        XCTAssertEqual(normalizedPlaybackSpeed(9), 3)
+        XCTAssertEqual(normalizedPlaybackSpeed(.nan), 1)
+        XCTAssertEqual(normalizedPlaybackSpeed(-.infinity), 1)
+    }
     func testRemainingListeningTimeTracksSpeedSeekingAndTheEnd() {
         XCTAssertEqual(remainingListeningTime(duration: 600, time: 120, speed: 1), 480)
         XCTAssertEqual(remainingListeningTime(duration: 600, time: 120, speed: 1.5), 320)

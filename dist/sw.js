@@ -1,4 +1,4 @@
-const VERSION='20261001-library-playback';
+const VERSION='20261010-speed-dial';
 const SHELL='margin-shell-'+VERSION;
 importScripts('/offline-store.js?v='+VERSION);
 const Store=self.MarginOfflineStore;

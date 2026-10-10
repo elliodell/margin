@@ -189,6 +189,24 @@ test('Speed persists through a fresh page load and invalid values fall back to 1
   const reopened=await player(undefined,{storage:p.storage});assert.equal(reopened.el('speed').value,'2');assert.equal(reopened.audio.playbackRate,2);
   p.storage.set('margin:playback-speed','-10');const invalid=await player(undefined,{storage:p.storage});assert.equal(invalid.el('speed').value,'1');
 });
+test('The speed dial applies tenth steps with its label and clamps to the player range',async()=>{
+  const p=await player();assert.equal(p.el('speed-label').textContent,'1.5×');
+  p.el('speed').value='1.3';p.el('speed').oninput();
+  assert.equal(p.audio.playbackRate,1.3);assert.equal(p.el('speed-label').textContent,'1.3×');assert.equal(p.storage.get('margin:playback-speed'),'1.3');
+  p.el('speed-up').onclick();assert.equal(p.el('speed').value,'1.4');assert.equal(p.audio.playbackRate,1.4);
+  p.el('speed-down').onclick();p.el('speed-down').onclick();assert.equal(p.el('speed').value,'1.2');assert.equal(p.el('speed-label').textContent,'1.2×');
+  p.el('speed').value='2.96';p.el('speed').onchange();assert.equal(p.el('speed').value,'3');assert.equal(p.el('speed-label').textContent,'3×');
+  for(let i=0;i<5;i++)p.el('speed-up').onclick();assert.equal(p.el('speed').value,'3');assert.equal(p.audio.playbackRate,3);
+  p.el('speed').value='0.25';p.el('speed').onchange();assert.equal(p.audio.playbackRate,3);assert.equal(p.storage.get('margin:playback-speed'),'3');
+  for(let i=0;i<40;i++)p.el('speed-down').onclick();assert.equal(p.el('speed').value,'0.5');assert.equal(p.audio.playbackRate,0.5);
+});
+test('Tenth speeds saved on another device are applied when a book opens',async()=>{
+  const p=await player(undefined,{library:true}),id='a'.repeat(32);await p.showLibrary();
+  p.storage.set(`position:${id}`,JSON.stringify({chapter:0,time:0,voice:'am_michael',percent:0,speed:1.7,updatedAt:Date.now()+1000}));
+  await p.playBookFromLibrary(id);p.audio.onloadedmetadata();
+  assert.equal(p.el('speed').value,'1.7');assert.equal(p.el('speed-label').textContent,'1.7×');assert.equal(p.audio.playbackRate,1.7);
+  const reopened=await player(undefined,{storage:p.storage});assert.equal(reopened.el('speed').value,'1.7');assert.equal(reopened.el('speed-label').textContent,'1.7×');
+});
 test('Whole-book progress weights text length and aligns time with spoken characters',async()=>{
   const p=await player(),map={duration:10,words:[{start:0,end:10,charStart:0,charEnd:100}]};
   assert.equal(p.readingPercent(1,5,map,[100,100,800],[0,100,200],1000),15);

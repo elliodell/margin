@@ -6,9 +6,11 @@ let playbackVoice='am_michael';
 let playbackWanted=false, audioRecoveryTimer=null, audioRetries=0, audioNeedsReload=false, audioResume=0, audioLoad=0;
 function readStored(key,fallback=null) {try{return JSON.parse(localStorage.getItem(key))??fallback;}catch{return fallback;}}
 function writeStored(key,value) {try{localStorage.setItem(key,JSON.stringify(value));}catch{}}
-const speeds=[.75,1,1.25,1.5,1.75,2,2.5];
-const savedSpeed=readStored('margin:playback-speed',1);
-$('speed').value=String(speeds.includes(savedSpeed)?savedSpeed:1);
+const SPEED_MIN=.5,SPEED_MAX=3;
+// The speed dial moves in tenths; anything outside the player range is ignored.
+function validSpeed(value){const speed=Number(value);return Number.isFinite(speed)&&speed>=SPEED_MIN&&speed<=SPEED_MAX?Math.round(speed*10)/10:null;}
+function showSpeed(){$('speed-label').textContent=`${Number($('speed').value).toFixed(1).replace(/\.0$/,'')}×`;}
+$('speed').value=String(validSpeed(readStored('margin:playback-speed',1))??1);showSpeed();
 let followAudio=readStored('margin:follow-audio',true)!==false, followSuspended=false, lastFollowScroll=0, lastFollowCheck=0;
 let headphoneMode=readStored('margin:headphone-mode','highlight')==='standard'?'standard':'highlight';
 let bookLengths=[], bookOffsets=[], bookLength=0;
@@ -437,7 +439,7 @@ async function displayBook(b,request,autoplay=false) {
   $('source-note').textContent=b.sourceFormat==='pdf'?[`PDF · ${b.pageCount} pages · Extracted text`,...(b.importWarnings||[])].join(' — '):'';
   buildContents();
   let saved=null; try {saved=JSON.parse(localStorage.getItem(`position:${b.id}`)||'null');} catch {}
-  if(saved?.updatedAt>readStored('margin:playback-speed-updated',0)&&speeds.includes(saved.speed)){$('speed').value=String(saved.speed);writeStored('margin:playback-speed',saved.speed);writeStored('margin:playback-speed-updated',saved.updatedAt);}
+  if(saved?.updatedAt>readStored('margin:playback-speed-updated',0)&&validSpeed(saved.speed)!==null){$('speed').value=String(validSpeed(saved.speed));showSpeed();writeStored('margin:playback-speed',Number($('speed').value));writeStored('margin:playback-speed-updated',saved.updatedAt);}
   if(saved && Number.isInteger(saved.chapter)&&saved.chapter>=0&&saved.chapter<b.chapters.length) {chapter=saved.chapter; if(['am_michael','am_fenrir','am_puck'].includes(saved.voice)) $('voice').value=saved.voice;}
   if(b.offlineVoice)$('voice').value=b.offlineVoice;
   if(b.publication?.voice)$('voice').value=b.publication.voice;
@@ -958,11 +960,19 @@ function skipAudio(seconds){
 $('back').onclick=()=>skipAudio(-15);
 $('forward').onclick=()=>skipAudio(15);
 $('seek').oninput=()=>{clipEnd=null;clipPlayback=false;audio.currentTime=Number($('seek').value);};
-$('speed').onchange=()=>{
-  const speed=Number($('speed').value);if(!speeds.includes(speed))return;
+function applySpeed(){
+  const speed=validSpeed($('speed').value);if(speed===null)return;
+  $('speed').value=String(speed);showSpeed();
   audio.playbackRate=editAudio.playbackRate=speed;writeStored('margin:playback-speed',speed);writeStored('margin:playback-speed-updated',Date.now());updateMediaState();
   savePosition();
-};
+}
+function stepSpeed(delta){
+  const current=validSpeed($('speed').value)??1;
+  $('speed').value=String(Math.min(SPEED_MAX,Math.max(SPEED_MIN,Math.round((current+delta)*10)/10)));applySpeed();
+}
+$('speed').oninput=$('speed').onchange=applySpeed;
+$('speed-down').onclick=()=>stepSpeed(-.1);
+$('speed-up').onclick=()=>stepSpeed(.1);
 async function captureAudioHighlight(){
   if(captureSaving||selectionSaving||!book||!timing)return;
   const id=book.id, at=audio.currentTime, ch=chapter,voice=playbackVoice,epoch=generation;
