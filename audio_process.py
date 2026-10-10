@@ -42,7 +42,7 @@ class Worker:
 def render(text, voice, chapter, base, progress, cancelled):
     with lock:
         worker=getattr(local,'worker',None)
-        if worker is None:
+        if worker is None or worker not in workers:
             worker=local.worker=Worker();workers.append(worker)
         worker.busy=True
     try:
@@ -63,8 +63,12 @@ def render(text, voice, chapter, base, progress, cancelled):
 
 def release_idle(seconds=300):
     with lock:
+        now=time.monotonic()
         for worker in workers:
-            if not worker.busy and time.monotonic()-worker.last_used>seconds: worker.stop()
+            if not worker.busy and now-worker.last_used>seconds: worker.stop()
+        # Drop fully stopped workers so the registry doesn't grow without
+        # bound in a long-running server; render() re-registers a revived one.
+        workers[:] = [worker for worker in workers if worker.busy or worker.process is not None]
 
 def shutdown():
     with lock:
