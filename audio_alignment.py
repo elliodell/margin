@@ -16,7 +16,10 @@ def align_token(text, token, cursor):
     """
     exact = text.find(token, cursor)
     window_end = min(len(text), cursor + max(512, len(token) * 3))
-    if exact >= 0 and not any(c in _IGNORED for c in text[cursor:min(exact, window_end)]):
+    # Four C-level substring scans instead of a Python-level loop over every
+    # character up to the match; this runs once per spoken word.
+    window = text[cursor:min(exact, window_end)] if exact >= 0 else ''
+    if exact >= 0 and not any(c in window for c in _IGNORED):
         return exact, exact + len(token)
     chars, offsets = [], []
     for i in range(cursor, window_end):
