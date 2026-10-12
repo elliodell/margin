@@ -57,12 +57,16 @@ def layout_blocks(layout):
                 lines, paragraphs = [], []
                 source_lines = [line for line in item if hasattr(line, 'get_text')]
                 for line in source_lines:
+                    # Read each line's text once: LTTextContainer.get_text()
+                    # re-joins every character on every call, and this loop
+                    # used to rebuild it twice per line.
+                    line_text = line.get_text()
                     # An indented line can start a paragraph even without a
                     # vertical gap (common in typeset books).
-                    if lines and (LIST_START.match(line.get_text()) or
+                    if lines and (LIST_START.match(line_text) or
                                   line.x0 - item.x0 > max(8, line.height) and not lines[-1].rstrip().endswith('-')):
                         paragraphs.append(paragraph(lines)); lines = []
-                    lines.append(line.get_text())
+                    lines.append(line_text)
                 if lines:
                     paragraphs.append(paragraph(lines))
                 text = '\n\n'.join(p for p in paragraphs if p)
