@@ -20,6 +20,9 @@ from pypdf import PdfReader
 MAX_PAGES = 2000
 MAX_CHARACTERS = 5_000_000
 LIST_START = re.compile(r'^\s*(?:[•●▪‣*]|\d+[.)]|[ivxlcdm]+[.)]|[A-Za-z][.)])\s+')
+# Page numbers / running heads consisting only of digits, roman numerals,
+# and dashes; checked against every top/side margin block during import.
+MARGIN_NUMBER = re.compile(r'[\divxlcdmIVXLCDM\s–—-]+')
 
 
 def clean(value):
@@ -213,12 +216,14 @@ def parse_pdf(raw, filename='Book.pdf'):
                 # Some books put rotated running heads and page numbers in
                 # the outer side margins, rather than at the top or bottom.
                 side = block['right'] <= .06 or block['left'] >= .94
-                if side and (re.fullmatch(r'[\divxlcdmIVXLCDM\s–—-]+', text)
-                             or len(text.split()) >= 4 and all(len(w) == 1 for w in text.split())):
+                # Split once: this check used to build the same word list
+                # twice (once for its length, once to scan it).
+                if side and (MARGIN_NUMBER.fullmatch(text)
+                             or (words := text.split()) and len(words) >= 4 and all(len(w) == 1 for w in words)):
                     continue
                 if margin_key(block) in repeated:
                     continue
-                if block['top'] <= .09 and re.fullmatch(r'[\divxlcdmIVXLCDM\s–—-]+', text):
+                if block['top'] <= .09 and MARGIN_NUMBER.fullmatch(text):
                     continue
                 parts.append(text)
             text = '\n\n'.join(parts).strip()
