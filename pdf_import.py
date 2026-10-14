@@ -23,6 +23,10 @@ LIST_START = re.compile(r'^\s*(?:[•●▪‣*]|\d+[.)]|[ivxlcdm]+[.)]|[A-Za-z]
 # Page numbers / running heads consisting only of digits, roman numerals,
 # and dashes; checked against every top/side margin block during import.
 MARGIN_NUMBER = re.compile(r'[\divxlcdmIVXLCDM\s–—-]+')
+# Compound prefixes whose hyphen is part of the word itself, not a line
+# break; checked when rejoining a word split across printed lines.
+COMPOUND_PREFIXES = frozenset({'self', 'well', 'non', 'ex', 'half', 'twenty', 'thirty',
+                               'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'})
 
 
 def clean(value):
@@ -40,10 +44,18 @@ def paragraph(lines):
             continue
         # Rejoin a word broken at the edge of a printed line. Keep common
         # compound prefixes, where the hyphen is part of the word itself.
-        match = re.search(r'([A-Za-z]+)-$', result)
-        if match and line[0].islower():
-            compound = match[1].lower() in {'self', 'well', 'non', 'ex', 'half', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'}
-            result = (result if compound else result[:-1]) + line
+        # Only the word immediately before a trailing hyphen can join, so
+        # scan just that suffix: re-searching the whole accumulated result
+        # on every line made long paragraphs quadratic.
+        prefix = ''
+        if result.endswith('-'):
+            start = len(result) - 1
+            while start > 0 and ('a' <= result[start - 1] <= 'z' or 'A' <= result[start - 1] <= 'Z'):
+                start -= 1
+            if start < len(result) - 1:
+                prefix = result[start:-1]
+        if prefix and line[0].islower():
+            result = (result if prefix.lower() in COMPOUND_PREFIXES else result[:-1]) + line
         else:
             result += (' ' if result else '') + line
     return result.strip()
