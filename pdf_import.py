@@ -239,7 +239,15 @@ def parse_pdf(raw, filename='Book.pdf'):
                     continue
                 parts.append(text)
             text = '\n\n'.join(parts).strip()
-            letters = sum(c.isalpha() for c in text)
+            # Only 0, <30, and >=30 letters are distinguished below, so stop
+            # counting at 30 instead of scanning the whole page text; counts
+            # below 30 — the only ones compared exactly — are unchanged.
+            letters = 0
+            for c in text:
+                if c.isalpha():
+                    letters += 1
+                    if letters >= 30:
+                        break
             if not letters or page['imageCoverage'] > .65 and letters < 30:
                 skipped.append(page['number'])
                 if page['imageCoverage'] > .1:
