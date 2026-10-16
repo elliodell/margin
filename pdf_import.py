@@ -218,12 +218,16 @@ def parse_pdf(raw, filename='Book.pdf'):
                 raise ValueError('Book exceeds the 5-million-character limit.')
             pages.append({'number': number, 'blocks': blocks, 'imageCoverage': coverage})
         # Strip repeating running heads/feet, while retaining unique titles.
-        margins = Counter(key for page in pages for key in {margin_key(b) for b in page['blocks']} if key)
+        # Compute each block's margin key once: margin_key() re-splits and
+        # normalizes the block text, and the strip loop below used to redo
+        # that work for every block after the counting pass had done it.
+        margin_keys = [[margin_key(b) for b in page['blocks']] for page in pages]
+        margins = Counter(key for keys in margin_keys for key in set(keys) if key)
         repeated = {key for key, appearances in margins.items() if appearances >= max(3, (len(pages)+1)//2)}
         readable, skipped, image_only = [], [], []
-        for page in pages:
+        for page, keys in zip(pages, margin_keys):
             parts = []
-            for block in page['blocks']:
+            for block, key in zip(page['blocks'], keys):
                 text = block['text']
                 # Some books put rotated running heads and page numbers in
                 # the outer side margins, rather than at the top or bottom.
@@ -233,7 +237,7 @@ def parse_pdf(raw, filename='Book.pdf'):
                 if side and (MARGIN_NUMBER.fullmatch(text)
                              or (words := text.split()) and len(words) >= 4 and all(len(w) == 1 for w in words)):
                     continue
-                if margin_key(block) in repeated:
+                if key in repeated:
                     continue
                 if block['top'] <= .09 and MARGIN_NUMBER.fullmatch(text):
                     continue
