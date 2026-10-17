@@ -31,7 +31,12 @@ COMPOUND_PREFIXES = frozenset({'self', 'well', 'non', 'ex', 'half', 'twenty', 't
 
 def clean(value):
     value = unicodedata.normalize('NFKC', str(value or ''))
-    return ''.join(c for c in value if c in '\n\t' or not unicodedata.category(c).startswith('C'))
+    # Check the category of each distinct character once and delete any
+    # control/format characters with a C-level translate: clean() runs on
+    # every extracted PDF line, and the per-character generator repeated
+    # the same category lookup for every common letter on the line.
+    dropped = ''.join(c for c in set(value) if c not in '\n\t' and unicodedata.category(c).startswith('C'))
+    return value.translate(str.maketrans('', '', dropped)) if dropped else value
 
 
 def paragraph(lines):
