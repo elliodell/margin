@@ -23,6 +23,10 @@ LIST_START = re.compile(r'^\s*(?:[•●▪‣*]|\d+[.)]|[ivxlcdm]+[.)]|[A-Za-z]
 # Page numbers / running heads consisting only of digits, roman numerals,
 # and dashes; checked against every top/side margin block during import.
 MARGIN_NUMBER = re.compile(r'[\divxlcdmIVXLCDM\s–—-]+')
+# Digit runs replaced by '#' in margin_key(), which runs for every
+# top/bottom margin block on every page; hoisted so the per-block hot
+# path reuses one compiled pattern instead of an re.sub cache lookup.
+DIGIT_RUN = re.compile(r'\d+')
 # Compound prefixes whose hyphen is part of the word itself, not a line
 # break; checked when rejoining a word split across printed lines.
 COMPOUND_PREFIXES = frozenset({'self', 'well', 'non', 'ex', 'half', 'twenty', 'thirty',
@@ -133,7 +137,7 @@ def margin_key(block):
     if block['bottom'] >= .91 or block['top'] <= .09:
         text = ' '.join(block['text'].split())
         if len(text) < 140:
-            return re.sub(r'\d+', '#', text).casefold()
+            return DIGIT_RUN.sub('#', text).casefold()
     return None
 
 
