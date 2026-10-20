@@ -27,6 +27,10 @@ MARGIN_NUMBER = re.compile(r'[\divxlcdmIVXLCDM\s–—-]+')
 # top/bottom margin block on every page; hoisted so the per-block hot
 # path reuses one compiled pattern instead of an re.sub cache lookup.
 DIGIT_RUN = re.compile(r'\d+')
+# Whitespace / soft-hyphen runs stripped by reflow_existing_book()'s key(),
+# which runs for every paragraph fragment on every repaired page; hoisted
+# for the same reason as DIGIT_RUN above.
+KEY_STRIP = re.compile(r'[\s\-\u00ad]+')
 # Compound prefixes whose hyphen is part of the word itself, not a line
 # break; checked when rejoining a word split across printed lines.
 COMPOUND_PREFIXES = frozenset({'self', 'well', 'non', 'ex', 'half', 'twenty', 'thirty',
@@ -150,7 +154,7 @@ def reflow_existing_book(book, corrected):
     if book.get('sourceFormat') != 'pdf' or corrected.get('sourceFormat') != 'pdf':
         raise ValueError('Spacing repair requires two PDF imports')
     def key(text):
-        return re.sub(r'[\s\-\u00ad]+', '', text)
+        return KEY_STRIP.sub('', text)
     pages = {}
     for chapter in corrected['chapters']:
         for page in chapter.get('pages', []):
