@@ -55,6 +55,10 @@ MAX_EPUB_UPLOAD_BYTES = 500_000_000
 MAX_PDF_UPLOAD_BYTES = 50_000_000
 MAX_EPUB_DOCUMENT_BYTES = 20_000_000
 MAX_EPUB_TEXT_BYTES = 200_000_000
+# Markdown-special characters escaped by export()'s md(), which runs for
+# every highlight field on every Markdown export; hoisted so the per-field
+# path reuses one compiled pattern instead of an re.sub cache lookup.
+MARKDOWN_ESCAPE = re.compile(r'([\\`*_{}\[\]()<>#+.!|~-])')
 stopping = threading.Event()
 logger = logging.getLogger('margin.audio')
 
@@ -1220,7 +1224,7 @@ def export(book_id: str, kind: str):
     if kind == 'md':
         # Escape user text so imported Markdown stays literal and cannot embed remote images.
         def md(value):
-            return re.sub(r'([\\`*_{}\[\]()<>#+.!|~-])', r'\\\1', value)
+            return MARKDOWN_ESCAPE.sub(r'\\\1', value)
         parts = [f"# {md(b['title'])} — Highlights", md(b['author'])]
         for h in b['highlights']:
             parts.extend([f"## {md(location(h))}", '> ' + md(h['text']).replace('\n', '\n> '), md(h['note'])])
