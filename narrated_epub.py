@@ -248,7 +248,8 @@ def read_timing(filename, mtime, size, chapter):
 def validate(path, book):
     key = package_key(path)
     with zipfile.ZipFile(path) as z:
-        if z.infolist()[0].filename != 'mimetype' or z.infolist()[0].compress_type != zipfile.ZIP_STORED:
+        first_entry = z.infolist()[0]
+        if first_entry.filename != 'mimetype' or first_entry.compress_type != zipfile.ZIP_STORED:
             raise ValueError('Invalid EPUB container')
         if z.testzip() is not None:
             raise ValueError('EPUB checksum validation failed')
