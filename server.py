@@ -59,6 +59,10 @@ MAX_EPUB_TEXT_BYTES = 200_000_000
 # every highlight field on every Markdown export; hoisted so the per-field
 # path reuses one compiled pattern instead of an re.sub cache lookup.
 MARKDOWN_ESCAPE = re.compile(r'([\\`*_{}\[\]()<>#+.!|~-])')
+# Heading tags searched by parse_epub() for every chapter of every EPUB
+# import; hoisted so the per-chapter path reuses one compiled pattern
+# instead of recompiling (or cache-looking-up) the same regex each time.
+HEADING_TAG = re.compile(r'^h[1-6]$')
 stopping = threading.Event()
 logger = logging.getLogger('margin.audio')
 
@@ -353,7 +357,7 @@ def parse_epub(raw):
                 soup = BeautifulSoup(read_text(href), 'html.parser')
                 for el in soup(['script', 'style', 'nav', 'noscript', 'svg']):
                     el.decompose()
-                heading = soup.find(re.compile('^h[1-6]$')) or soup.title
+                heading = soup.find(HEADING_TAG) or soup.title
                 label = heading.get_text(' ', strip=True) if heading else f'Section {len(chapters)+1}'
                 body = soup.body or soup
                 blocks = body.find_all(['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'li', 'blockquote', 'pre'])
