@@ -63,6 +63,10 @@ MARKDOWN_ESCAPE = re.compile(r'([\\`*_{}\[\]()<>#+.!|~-])')
 # import; hoisted so the per-chapter path reuses one compiled pattern
 # instead of recompiling (or cache-looking-up) the same regex each time.
 HEADING_TAG = re.compile(r'^h[1-6]$')
+# Characters stripped from a book title to build the download filename in
+# download_publication(); hoisted so that path reuses one compiled pattern
+# instead of an re.sub cache lookup on every download.
+UNSAFE_FILENAME_CHARS = re.compile(r'[^\w .-]')
 stopping = threading.Event()
 logger = logging.getLogger('margin.audio')
 
@@ -552,7 +556,7 @@ def download_publication(book_id: str):
     book = load(book_id)
     if not publication_path(book).exists():
         raise HTTPException(409, 'Your narrated EPUB is still being prepared.')
-    filename = re.sub(r'[^\w .-]', '', book['title'])[:120].strip() or 'Narrated book'
+    filename = UNSAFE_FILENAME_CHARS.sub('', book['title'])[:120].strip() or 'Narrated book'
     return FileResponse(publication_path(book), media_type='application/epub+zip', filename=filename + '.epub')
 
 
