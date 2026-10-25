@@ -67,6 +67,10 @@ HEADING_TAG = re.compile(r'^h[1-6]$')
 # download_publication(); hoisted so that path reuses one compiled pattern
 # instead of an re.sub cache lookup on every download.
 UNSAFE_FILENAME_CHARS = re.compile(r'[^\w .-]')
+# Book IDs validated by folder(), which runs on every book load, save,
+# and artifact lookup; hoisted so that path reuses one compiled pattern
+# instead of an re.fullmatch cache lookup on every call.
+BOOK_ID = re.compile(r'[a-f0-9]{32}')
 stopping = threading.Event()
 logger = logging.getLogger('margin.audio')
 
@@ -171,7 +175,7 @@ async def local_only(request: Request, call_next):
     return response
 
 def folder(book_id):
-    if not re.fullmatch(r'[a-f0-9]{32}', book_id):
+    if not BOOK_ID.fullmatch(book_id):
         raise HTTPException(404, 'Book not found')
     return DATA / book_id
 
