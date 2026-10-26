@@ -71,6 +71,10 @@ UNSAFE_FILENAME_CHARS = re.compile(r'[^\w .-]')
 # and artifact lookup; hoisted so that path reuses one compiled pattern
 # instead of an re.fullmatch cache lookup on every call.
 BOOK_ID = re.compile(r'[a-f0-9]{32}')
+# Byte-range headers parsed by audio_file(), which runs on every audio
+# range request during playback; hoisted so that path reuses one compiled
+# pattern instead of an re.fullmatch cache lookup on every request.
+BYTE_RANGE = re.compile(r'bytes=(\d*)-(\d*)')
 stopping = threading.Event()
 logger = logging.getLogger('margin.audio')
 
@@ -972,7 +976,7 @@ def audio_file(book_id: str, chapter: int, voice: str, request: Request):
         header = request.headers.get('range')
         if request.headers.get('if-range', etag) != etag: header = None
         if header:
-            match = re.fullmatch(r'bytes=(\d*)-(\d*)', header.strip())
+            match = BYTE_RANGE.fullmatch(header.strip())
             if not match or not any(match.groups()):
                 return Response(status_code=416, headers={'Content-Range': f'bytes */{size}'})
             a, b_range = match.groups()
