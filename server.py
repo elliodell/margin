@@ -75,6 +75,11 @@ BOOK_ID = re.compile(r'[a-f0-9]{32}')
 # range request during playback; hoisted so that path reuses one compiled
 # pattern instead of an re.fullmatch cache lookup on every request.
 BYTE_RANGE = re.compile(r'bytes=(\d*)-(\d*)')
+# Tailscale host validated by phone_access(), which runs on every
+# forwarded request through the local_only middleware; hoisted so that
+# path reuses one compiled pattern instead of an re.fullmatch cache
+# lookup on every request.
+TAILSCALE_HOST = re.compile(r'[a-z0-9-]+\.[a-z0-9-]+\.ts\.net')
 stopping = threading.Event()
 logger = logging.getLogger('margin.audio')
 
@@ -142,7 +147,7 @@ def phone_access():
     try:
         config = json.loads((DATA / 'phone-access.json').read_text())
         host, login = config['host'], config['login']
-        if not isinstance(host, str) or not re.fullmatch(r'[a-z0-9-]+\.[a-z0-9-]+\.ts\.net', host):
+        if not isinstance(host, str) or not TAILSCALE_HOST.fullmatch(host):
             return None
         if not isinstance(login, str) or not login.strip():
             return None
