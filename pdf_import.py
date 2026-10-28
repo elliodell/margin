@@ -286,13 +286,17 @@ def parse_pdf(raw, filename='Book.pdf'):
             chapters.append({'title': f'{heading} · {label}' if heading else label,
                 'text': '\n\n'.join(p['text'] for p in current), 'href': f'#page={start}',
                 'pageStart': start, 'pageEnd': end, 'pages': spans})
+        # Track the running chapter length instead of re-summing the text
+        # length of every page already in the chapter for each new page.
+        current_chars = 0
         for page in readable:
             new_heading = bookmarks.get(page['number'])
-            if current and (new_heading or len(current) >= 5 or sum(len(p['text']) for p in current) + len(page['text']) > 24000):
-                finish(); current = []
+            if current and (new_heading or len(current) >= 5 or current_chars + len(page['text']) > 24000):
+                finish(); current = []; current_chars = 0
             if new_heading:
                 heading = new_heading
             current.append(page)
+            current_chars += len(page['text'])
         finish()
         warnings = []
         if image_only:
