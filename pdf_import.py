@@ -165,7 +165,13 @@ def reflow_existing_book(book, corrected):
         text = chapter['text']
         replacements = []
         for page in chapter.get('pages', []):
-            candidates = pages.get(page['number'], [])
+            # Join this page's candidate keys once: key() strips every
+            # whitespace character, so neither a candidate nor a sample can
+            # contain '\n' and a sample match in the joined text can never
+            # span the separator — it always lies inside one candidate.
+            # The fragment loop below used to rescan every candidate with
+            # a Python-level any() for each fragment pair on the page.
+            candidate_text = '\n'.join(pages.get(page['number'], []))
             start, end = page['charStart'], page['charEnd']
             fragments = text[start:end].split('\n\n')
             offset = start
@@ -174,7 +180,7 @@ def reflow_existing_book(book, corrected):
                 # Match within one actual paragraph on the same source page.
                 # Never glue interleaved columns or different pages together.
                 sample = key(left[-100:] + right[:100])
-                if left.strip() and right.strip() and len(sample) >= 40 and any(sample in p for p in candidates):
+                if left.strip() and right.strip() and len(sample) >= 40 and sample in candidate_text:
                     replacements.append(offset)
                 offset += 2
         chars = list(text)
