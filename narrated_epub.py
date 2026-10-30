@@ -45,10 +45,14 @@ def content_documents(chapter, timing, index):
     duration = timing['duration']
     if not words or not math.isfinite(duration) or duration <= 0:
         raise ValueError('Section has no timed narration')
+    # Hoist the lengths: the validation, paragraph, and SMIL loops below
+    # run once per word and used to recompute len(text) / len(words) on
+    # every iteration, even though neither collection changes here.
+    text_len, word_count = len(text), len(words)
     end_char, end_time = 0, 0
     for w in words:
         a, b, start, end = w['charStart'], w['charEnd'], w['start'], w['end']
-        if not (end_char <= a < b <= len(text) and math.isfinite(start) and math.isfinite(end)
+        if not (end_char <= a < b <= text_len and math.isfinite(start) and math.isfinite(end)
                 and end_time <= start < end <= duration + .1 and '\n\n' not in text[a:b]):
             raise ValueError(f'Invalid word alignment in section {index + 1}')
         end_char, end_time = b, end
@@ -57,7 +61,7 @@ def content_documents(chapter, timing, index):
     for paragraph in text.split('\n\n'):
         last = cursor + len(paragraph)
         bits, pos = [], cursor
-        while wi < len(words) and words[wi]['charStart'] < last:
+        while wi < word_count and words[wi]['charStart'] < last:
             w = words[wi]; a, b = w['charStart'], w['charEnd']
             bits.append(escape(text[pos:a]))
             bits.append(f'<span id="w{wi}" data-start="{a}" data-end="{b}">{escape(text[a:b])}</span>')
@@ -71,7 +75,7 @@ def content_documents(chapter, timing, index):
     for i, word in enumerate(words):
         # Keep natural pauses in the continuous audio rather than skipping them.
         start = 0 if i == 0 else word['start']
-        end = words[i + 1]['start'] if i + 1 < len(words) else duration
+        end = words[i + 1]['start'] if i + 1 < word_count else duration
         pars.append(f'<par id="p{i}"><text src="chapter-{index}.xhtml#w{i}"/><audio src="audio/{index}.m4a" clipBegin="{clock(start)}" clipEnd="{clock(end)}"/></par>')
     smil = (HEADER + '<smil xmlns="http://www.w3.org/ns/SMIL" xmlns:epub="http://www.idpf.org/2007/ops" version="3.0"><body>'
             f'<seq id="s{index}" epub:textref="chapter-{index}.xhtml">' + ''.join(pars) + '</seq></body></smil>')
