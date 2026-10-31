@@ -91,6 +91,10 @@ def build(book, directory, target, progress=lambda _: None, cancelled=lambda: Fa
     scratch = directory / ('epub-work-' + voice)
     scratch.mkdir(exist_ok=True)
     durations, manifest, spine, links = [], [], [], []
+    # Hoist the chapter count: the per-chapter loop below used to recompute
+    # len(book['chapters']) for every progress update, even though the
+    # chapter list does not change while building.
+    chapter_count = len(book['chapters'])
     metadata = {k: book[k] for k in ('id', 'sourceFormat', 'pageCount', 'importWarnings', 'skippedPages', 'importGroup') if k in book}
     metadata.update(version=VERSION, voice=voice, signature=signature(book), chapters=[])
     try:
@@ -138,7 +142,7 @@ def build(book, directory, target, progress=lambda _: None, cancelled=lambda: Fa
                                  f'<item id="a{i}" href="audio/{i}.m4a" media-type="audio/mp4"/>'])
                 spine.append(f'<itemref idref="c{i}"/>')
                 links.append(f'<li><a href="chapter-{i}.xhtml">{escape(title)}</a></li>')
-                progress(round((i + 1) / len(book['chapters']) * 95))
+                progress(round((i + 1) / chapter_count * 95))
             z.writestr('EPUB/nav.xhtml', xml_page('Contents', '<nav epub:type="toc" id="toc"><h1>Contents</h1><ol>' + ''.join(links) + '</ol></nav>'))
             z.writestr('EPUB/margin.json', json.dumps(metadata, ensure_ascii=False))
             modified = datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
