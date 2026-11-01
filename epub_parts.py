@@ -39,11 +39,15 @@ def split_book(book):
         else:
             sections = [chapter]
         for section in sections:
-            if current and count + len(section['text']) > PART_CHARACTERS:
+            # Hoist the length: it is used for both the part-boundary
+            # check and the running total, and the text does not change
+            # while grouping sections into parts.
+            section_len = len(section['text'])
+            if current and count + section_len > PART_CHARACTERS:
                 groups.append(current)
                 current, count = [], 0
             current.append(section)
-            count += len(section['text'])
+            count += section_len
     if current:
         groups.append(current)
     return [{**book, 'id': book['id'] if i == 0 else uuid.uuid4().hex,
