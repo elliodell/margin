@@ -11,8 +11,11 @@ LONG_SECTION_CHARACTERS = 50_000
 
 def text_chunks(text, limit):
     """Prefer paragraph/word boundaries, retaining every character exactly once."""
+    # Hoist the length: it is checked on every chunk iteration and for
+    # the final remainder, and the text does not change while chunking.
+    text_len = len(text)
     start = 0
-    while len(text) - start > limit:
+    while text_len - start > limit:
         end = start + limit
         paragraph = text.rfind('\n\n', start + limit // 2, end)
         if paragraph >= 0:
@@ -23,7 +26,7 @@ def text_chunks(text, limit):
                 end = space + 1
         yield text[start:end]
         start = end
-    if start < len(text):
+    if start < text_len:
         yield text[start:]
 
 
