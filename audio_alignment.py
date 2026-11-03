@@ -15,12 +15,15 @@ def align_token(text, token, cursor):
     quotation marks and soft hyphens are optional; never guess missing words.
     """
     exact = text.find(token, cursor)
-    window_end = min(len(text), cursor + max(512, len(token) * 3))
+    # Hoist the length: it is used for the window bound and for both
+    # exact-match returns, and the token does not change while aligning.
+    token_len = len(token)
+    window_end = min(len(text), cursor + max(512, token_len * 3))
     # Four C-level substring scans instead of a Python-level loop over every
     # character up to the match; this runs once per spoken word.
     window = text[cursor:min(exact, window_end)] if exact >= 0 else ''
     if exact >= 0 and not any(c in window for c in _IGNORED):
-        return exact, exact + len(token)
+        return exact, exact + token_len
     chars, offsets = [], []
     for i in range(cursor, window_end):
         if text[i] not in _IGNORED:
@@ -30,6 +33,6 @@ def align_token(text, token, cursor):
     if found >= 0 and (exact < 0 or offsets[found] < exact):
         return offsets[found], offsets[found + len(normalized) - 1] + 1
     if exact >= 0:
-        return exact, exact + len(token)
+        return exact, exact + token_len
     raise RuntimeError('Could not align a spoken token to the book text. Audio was not published.')
 
