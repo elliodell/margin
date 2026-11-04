@@ -78,6 +78,13 @@ def layout_blocks(layout):
     """Keep PDFMiner's column reading order, including text in form objects."""
     blocks = []
     image_area = 0
+    # Hoist the page dimensions: every block normalizes its coordinates
+    # against them, and the layout does not change while visiting it.
+    # page_area keeps the original max(1, width * height) form rather
+    # than page_width * page_height, which can differ for sub-point dims.
+    page_height = max(1, layout.height)
+    page_width = max(1, layout.width)
+    page_area = max(1, layout.width * layout.height)
     def visit(container):
         nonlocal image_area
         for item in container:
@@ -100,8 +107,8 @@ def layout_blocks(layout):
                 text = '\n\n'.join(p for p in paragraphs if p)
                 if text:
                     first, last = source_lines[0], source_lines[-1]
-                    block = {'text': text, 'top': item.y1 / max(1, layout.height), 'bottom': item.y0 / max(1, layout.height),
-                             'left': item.x0 / max(1, layout.width), 'right': item.x1 / max(1, layout.width),
+                    block = {'text': text, 'top': item.y1 / page_height, 'bottom': item.y0 / page_height,
+                             'left': item.x0 / page_width, 'right': item.x1 / page_width,
                              '_last': last, '_x': item.x0}
                     previous = blocks[-1] if blocks else None
                     if previous:
@@ -134,7 +141,7 @@ def layout_blocks(layout):
     visit(layout)
     for block in blocks:
         block.pop('_last'); block.pop('_x')
-    return blocks, image_area / max(1, layout.width * layout.height)
+    return blocks, image_area / page_area
 
 
 def margin_key(block):
