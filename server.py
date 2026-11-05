@@ -423,8 +423,12 @@ def parse_document(raw, filename=''):
     raise ValueError('Please choose an EPUB or PDF file.')
 
 def audio_progress(book, voice):
+    # Hoist the chapter count: the ready shortcut, the completion check,
+    # and the result dict below each used to recompute len(book['chapters']),
+    # even though the chapter list does not change during a progress poll.
+    chapter_count = len(book['chapters'])
     if book.get('publicationRequired') and voice == book.get('voice', 'am_michael') and publication_path(book).exists():
-        return {'percent': 100, 'complete': len(book['chapters']), 'total': len(book['chapters']),
+        return {'percent': 100, 'complete': chapter_count, 'total': chapter_count,
                 'state': 'ready', 'voice': voice, 'failed': 0, 'retrying': 0}
     total = sum(len(c['text']) for c in book['chapters'])
     generated = 0
@@ -442,12 +446,12 @@ def audio_progress(book, voice):
             states.append(state)
             if state == 'working':
                 generated += len(chapter['text']) * min(99, max(0, job.get('progress', 0))) / 100
-    ready = complete == len(book['chapters'])
+    ready = complete == chapter_count
     state = ('ready' if ready else 'working' if 'working' in states else
              'queued' if 'queued' in states else 'retrying' if 'retrying' in states else
              'error' if 'error' in states else 'idle')
     return {'percent': 100 if ready else min(99, int(100 * generated / max(1, total))),
-            'complete': complete, 'total': len(book['chapters']), 'state': state,
+            'complete': complete, 'total': chapter_count, 'state': state,
             'voice': voice, 'failed': states.count('error'), 'retrying': states.count('retrying')}
 
 def publication_path(book):
