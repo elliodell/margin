@@ -20,6 +20,10 @@ def generate(request):
         torch.set_num_interop_threads(1)
         pipeline = KPipeline(lang_code='a', device='cpu', repo_id='hexgrad/Kokoro-82M')
     text, voice, base = request['text'], request['voice'], request['base']
+    # Hoist the progress denominator: it was recomputed as
+    # max(1, len(text)) for every pipeline chunk, and the text does
+    # not change while generating this chapter.
+    text_len = max(1, len(text))
     words=[];cursor=0;frames=0
     with sf.SoundFile(base+'.partial.wav',mode='w',samplerate=24000,channels=1,subtype='PCM_16') as wav:
         for result in pipeline(text,voice=voice,speed=1,split_pattern=r'\n+'):
@@ -33,7 +37,7 @@ def generate(request):
                     words.append({'text':text[start:end],'charStart':start,'charEnd':end,'start':offset+float(token.start_ts),'end':offset+float(token.end_ts)})
                 cursor=end
             wav.write(audio);frames+=len(audio)
-            event(progress=round(cursor/max(1,len(text))*100))
+            event(progress=round(cursor/text_len*100))
     if not words or not frames: raise RuntimeError('No timed speech was produced for this chapter.')
     value={'duration':frames/24000,'words':words,'voice':voice,'chapter':request['chapter']}
     Path(base+'.partial.json').write_text(json.dumps(value))
