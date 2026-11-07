@@ -53,10 +53,14 @@ def split_book(book):
             count += section_len
     if current:
         groups.append(current)
+    # Hoist the part count: it is used for both the title and the
+    # import-group total of every part, and the grouping is complete
+    # by the time the part dicts are built.
+    groups_len = len(groups)
     return [{**book, 'id': book['id'] if i == 0 else uuid.uuid4().hex,
-             'title': f"{book['title']} — Part {i + 1} of {len(groups)}",
+             'title': f"{book['title']} — Part {i + 1} of {groups_len}",
              'chapters': chapters, 'highlights': [],
-             'importGroup': {'id': book['id'], 'title': book['title'], 'part': i + 1, 'total': len(groups)}}
+             'importGroup': {'id': book['id'], 'title': book['title'], 'part': i + 1, 'total': groups_len}}
             for i, chapters in enumerate(groups)]
 
 
