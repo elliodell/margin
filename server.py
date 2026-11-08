@@ -838,6 +838,10 @@ def synthesize(book_id, chapter, voice, key):
         words = []
         cursor = 0
         frames = 0
+        # Hoist the progress denominator: it was recomputed as
+        # max(1, len(text)) for every pipeline chunk, and the text does
+        # not change while generating this chapter.
+        text_len = max(1, len(text))
         # Write incrementally so book length does not determine peak audio memory.
         with sf.SoundFile(str(base)+'.partial.wav', mode='w', samplerate=24000, channels=1, subtype='PCM_16') as wav:
             for result in pipeline(text, voice=voice, speed=1, split_pattern=r'\n+'):
@@ -855,7 +859,7 @@ def synthesize(book_id, chapter, voice, key):
                     cursor = end
                 wav.write(audio)
                 frames += len(audio)
-                if not update_job(book_id, key, {'state': 'working', 'progress': round(cursor/max(1,len(text))*100), 'message': 'Creating audio and matching the words…'}):
+                if not update_job(book_id, key, {'state': 'working', 'progress': round(cursor/text_len*100), 'message': 'Creating audio and matching the words…'}):
                     return
         if not words or frames == 0:
             raise RuntimeError('No timed speech was produced for this chapter.')
