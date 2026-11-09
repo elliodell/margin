@@ -433,26 +433,33 @@ def audio_progress(book, voice):
     total = sum(len(c['text']) for c in book['chapters'])
     generated = 0
     complete = 0
-    states = []
+    # Count the failure states and track which states are present in this
+    # single pass: the state selection and the failed/retrying counts below
+    # used to rescan the per-chapter state list six times per progress poll.
+    failed = retrying = 0
+    seen = set()
     for index, chapter in enumerate(book['chapters']):
         base = folder(book['id']) / f'{index}-{voice}'
         if Path(str(base)+'.json').exists() and Path(str(base)+'.wav').exists():
             complete += 1
             generated += len(chapter['text'])
-            states.append('ready')
         else:
             job = jobs.get(f"{book['id']}:{index}:{voice}", {})
             state = job.get('state', 'idle')
-            states.append(state)
+            seen.add(state)
+            if state == 'error':
+                failed += 1
+            elif state == 'retrying':
+                retrying += 1
             if state == 'working':
                 generated += len(chapter['text']) * min(99, max(0, job.get('progress', 0))) / 100
     ready = complete == chapter_count
-    state = ('ready' if ready else 'working' if 'working' in states else
-             'queued' if 'queued' in states else 'retrying' if 'retrying' in states else
-             'error' if 'error' in states else 'idle')
+    state = ('ready' if ready else 'working' if 'working' in seen else
+             'queued' if 'queued' in seen else 'retrying' if 'retrying' in seen else
+             'error' if 'error' in seen else 'idle')
     return {'percent': 100 if ready else min(99, int(100 * generated / max(1, total))),
             'complete': complete, 'total': chapter_count, 'state': state,
-            'voice': voice, 'failed': states.count('error'), 'retrying': states.count('retrying')}
+            'voice': voice, 'failed': failed, 'retrying': retrying}
 
 def publication_path(book):
     return folder(book['id']) / f"narrated-{book.get('voice', 'am_michael')}.epub"
