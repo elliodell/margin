@@ -6,7 +6,6 @@ compressed audio. book.json remains the import/annotation working record.
 import hashlib
 import json
 import math
-import re
 import shutil
 import struct
 import subprocess
