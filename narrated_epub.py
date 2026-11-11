@@ -315,10 +315,14 @@ def audio_chunks(path, offset, start, end):
 def clip_audio(path, chapter, start, end):
     offset, size, _ = audio_member(path, chapter)
     source = f'subfile,,start,{offset},end,{offset + size},,:{path}'
-    result = subprocess.run([shutil.which('ffmpeg') or '/opt/homebrew/bin/ffmpeg', '-nostdin', '-hide_banner',
-                             '-loglevel', 'error', '-ss', str(start), '-i', source, '-t', str(end - start),
-                             '-map', '0:a:0', '-c:a', 'pcm_s16le', '-threads', '1', '-f', 'wav', 'pipe:1'],
-                            capture_output=True, timeout=120)
+    try:
+        result = subprocess.run([shutil.which('ffmpeg') or '/opt/homebrew/bin/ffmpeg', '-nostdin', '-hide_banner',
+                                 '-loglevel', 'error', '-ss', str(start), '-i', source, '-t', str(end - start),
+                                 '-map', '0:a:0', '-c:a', 'pcm_s16le', '-threads', '1', '-f', 'wav', 'pipe:1'],
+                                capture_output=True, timeout=120)
+    except OSError as exc:
+        # A missing encoder is a retryable 503 at the clip endpoint, not a 500.
+        raise RuntimeError('Could not export the audio clip') from exc
     if result.returncode:
         raise RuntimeError('Could not export the audio clip')
     return result.stdout

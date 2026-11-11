@@ -204,4 +204,11 @@ class NarratedEPUBTests(unittest.TestCase):
         self.assertEqual(server.align_token('first memory’(Author then memory(Author', 'memory(Author', 6), (6, 20))
         with self.assertRaises(RuntimeError): server.align_token('different words', 'missing', 0)
 
+    def test_clip_without_an_encoder_reports_unavailable_instead_of_crashing(self):
+        self.build()
+        h = self.client.post(self.url + '/highlights', json={'chapter': 0, 'at': 1}).json()
+        with patch.object(epub.shutil, 'which', return_value='/nonexistent/ffmpeg'):
+            response = self.client.get(self.url + '/highlights/' + h['id'] + '/clip')
+        self.assertEqual(response.status_code, 503)
+
 if __name__ == '__main__': unittest.main()
