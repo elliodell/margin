@@ -1,8 +1,6 @@
 """Isolated EPUB 3 player check; never writes to the user's library."""
 from pathlib import Path
-import json
 import sys
-import tempfile
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import server
 import uvicorn
