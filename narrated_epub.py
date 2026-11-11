@@ -231,6 +231,16 @@ def read_book(filename, mtime, size):
                 'author': opf.findtext('o:metadata/dc:creator', namespaces=X), 'chapters': chapters}
 
 
+@lru_cache(maxsize=3)
+def _read_margin(filename, mtime, size):
+    # Parse the small package metadata once per package version: every
+    # chapter's timing map used to re-open the archive and re-parse it
+    # just to read the voice, even though it is identical for all
+    # chapters of one package.
+    with zipfile.ZipFile(filename) as z:
+        return json.loads(z.read('EPUB/margin.json'))
+
+
 @lru_cache(maxsize=24)
 def read_timing(filename, mtime, size, chapter):
     with zipfile.ZipFile(filename) as z:
@@ -249,7 +259,7 @@ def read_timing(filename, mtime, size, chapter):
                           'start': float(audio.attrib['clipBegin'].removesuffix('s')),
                           'end': float(audio.attrib['clipEnd'].removesuffix('s'))})
         return {'words': words, 'duration': words[-1]['end'], 'chapter': chapter,
-                'voice': json.loads(z.read('EPUB/margin.json'))['voice'], 'source': 'epub3-media-overlay'}
+                'voice': _read_margin(filename, mtime, size)['voice'], 'source': 'epub3-media-overlay'}
 
 
 def validate(path, book):
