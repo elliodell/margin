@@ -18,6 +18,10 @@ class Worker:
         self.process=None;self.events=None;self.busy=False;self.last_used=time.monotonic()
     def start(self):
         if self.process and self.process.poll() is None: return
+        if self.process is not None:
+            # A crashed worker's pipes stay open until release_idle drops
+            # it; close them now so a revived worker does not leak them.
+            self.stop()
         self.events=queue.Queue()
         log=ROOT/'data'/'logs'/'narrators.log';log.parent.mkdir(parents=True,exist_ok=True)
         with log.open('a') as errors:

@@ -76,3 +76,22 @@ class ProcessCommitTests(unittest.TestCase):
             shutil.rmtree(server.folder(self.book['id']));raise InterruptedError()
         with patch.object(server.audio_process,'render',side_effect=deleted): server.synthesize_in_process(self.book['id'],0,'am_michael',self.key)
         self.assertFalse(server.folder(self.book['id']).exists())
+
+class WorkerRestartTests(unittest.TestCase):
+    def test_restarting_a_dead_worker_closes_its_pipes(self):
+        import audio_process
+        from unittest.mock import MagicMock
+        worker = audio_process.Worker()
+        dead = MagicMock()
+        dead.poll.return_value = 1
+        worker.process = dead
+        replacement = MagicMock()
+        replacement.poll.return_value = None
+        replacement.stdout.__iter__.return_value = iter(())
+        with tempfile.TemporaryDirectory() as tmp:
+            with patch.object(audio_process, 'ROOT', Path(tmp)):
+                with patch.object(audio_process.subprocess, 'Popen', return_value=replacement):
+                    worker.start()
+        dead.stdin.close.assert_called_once()
+        dead.stdout.close.assert_called_once()
+        self.assertIs(worker.process, replacement)
