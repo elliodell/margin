@@ -360,8 +360,11 @@ def parse_epub(raw):
             rootfile = next(e.attrib['full-path'] for e in container.iter() if e.tag.endswith('rootfile'))
             opf = ET.fromstring(read_text(rootfile))
             ns = {'o': 'http://www.idpf.org/2007/opf', 'dc': 'http://purl.org/dc/elements/1.1/'}
-            title = opf.findtext('.//dc:title', default='Untitled book', namespaces=ns)
-            author = opf.findtext('.//dc:creator', default='Unknown author', namespaces=ns)
+            # Match the PDF import: collapse whitespace, fall back when the
+            # element is empty, and cap metadata so one hostile header cannot
+            # bloat the stored record, exports, or filenames.
+            title = ' '.join((opf.findtext('.//dc:title', namespaces=ns) or 'Untitled book').split())[:500] or 'Untitled book'
+            author = ' '.join((opf.findtext('.//dc:creator', namespaces=ns) or 'Unknown author').split())[:500] or 'Unknown author'
             manifest = {e.attrib['id']: e.attrib for e in opf.findall('.//o:manifest/o:item', ns)}
             chapters = []
             for ref in opf.findall('.//o:spine/o:itemref', ns):
