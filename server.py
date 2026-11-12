@@ -441,9 +441,13 @@ def audio_progress(book, voice):
     # used to rescan the per-chapter state list six times per progress poll.
     failed = retrying = 0
     seen = set()
+    # Hoist the book directory: the per-chapter completion check used to
+    # re-validate the book id and rebuild both artifact paths (via string
+    # concatenation) for every chapter on every progress poll, even though
+    # the book never moves while its progress is being read.
+    book_dir = folder(book['id'])
     for index, chapter in enumerate(book['chapters']):
-        base = folder(book['id']) / f'{index}-{voice}'
-        if Path(str(base)+'.json').exists() and Path(str(base)+'.wav').exists():
+        if (book_dir / f'{index}-{voice}.json').exists() and (book_dir / f'{index}-{voice}.wav').exists():
             complete += 1
             generated += len(chapter['text'])
         else:
