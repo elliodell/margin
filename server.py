@@ -495,18 +495,24 @@ def publication_record(book_id, state):
 def build_publication(book_id):
     temp = None
     try:
+        # Hoist the book paths: the cancel guard below runs on every progress/
+        # cancel probe while the narrated EPUB is assembled, and used to
+        # re-validate the book id and rebuild the paths each time, even though
+        # the book never moves while it is being packaged.
+        book_dir = folder(book_id)
+        book_path = book_dir / 'book.json'
         with lock:
             book = load(book_id)
             if stopping.is_set(): return
             publication_record(book_id, {'state': 'packaging', 'percent': 0, 'format': 'epub3'})
-        temp = folder(book_id) / f"narrated-{book.get('voice', 'am_michael')}.partial.epub"
+        temp = book_dir / f"narrated-{book.get('voice', 'am_michael')}.partial.epub"
         def cancelled():
-            return stopping.is_set() or not (folder(book_id) / 'book.json').exists()
+            return stopping.is_set() or not book_path.exists()
         def progress(percent):
             with lock:
                 if not cancelled():
                     publication_record(book_id, {'state': 'packaging', 'percent': percent, 'format': 'epub3'})
-        narrated_epub.build(book, folder(book_id), temp, progress, cancelled)
+        narrated_epub.build(book, book_dir, temp, progress, cancelled)
         with lock:
             if cancelled(): return
             if narrated_epub.signature(load(book_id)) != narrated_epub.signature(book):
@@ -519,7 +525,7 @@ def build_publication(book_id):
     except Exception as exc:
         logger.exception('Could not package narrated EPUB for %s', book_id)
         with lock:
-            if not stopping.is_set() and (folder(book_id) / 'book.json').exists():
+            if not stopping.is_set() and book_path.exists():
                 publication_record(book_id, {'state': 'retrying', 'percent': 0, 'format': 'epub3',
                                              'retryAt': time.time() + 60, 'message': 'Book assembly was interrupted. Retrying automatically.',
                                              'lastError': str(exc)[:1000]})
