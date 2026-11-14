@@ -835,6 +835,10 @@ def synthesize(book_id, chapter, voice, key):
     global pipeline
     if stopping.is_set() or not (folder(book_id) / 'book.json').exists():
         return
+    # Hoist the book path: the per-chunk deletion guard below used to
+    # re-validate the book id and rebuild the path for every pipeline
+    # chunk, even though the book never moves while it is being read.
+    book_path = folder(book_id) / 'book.json'
     try:
         if not update_job(book_id, key, {'state': 'working', 'progress': 0, 'message': 'Loading Kokoro. First use downloads the voice model.'}):
             return
@@ -859,7 +863,7 @@ def synthesize(book_id, chapter, voice, key):
         # Write incrementally so book length does not determine peak audio memory.
         with sf.SoundFile(str(base)+'.partial.wav', mode='w', samplerate=24000, channels=1, subtype='PCM_16') as wav:
             for result in pipeline(text, voice=voice, speed=1, split_pattern=r'\n+'):
-                if stopping.is_set() or not (folder(book_id) / 'book.json').exists():
+                if stopping.is_set() or not book_path.exists():
                     return
                 if result.audio is None:
                     continue
@@ -879,7 +883,7 @@ def synthesize(book_id, chapter, voice, key):
             raise RuntimeError('No timed speech was produced for this chapter.')
         timing = {'duration': frames/24000, 'words': words, 'voice': voice, 'chapter': chapter}
         with lock:
-            if not (folder(book_id) / 'book.json').exists():
+            if not book_path.exists():
                 return
             Path(str(base)+'.partial.json').write_text(json.dumps(timing))
             Path(str(base)+'.partial.wav').replace(str(base)+'.wav')
@@ -900,11 +904,15 @@ def synthesize_in_process(book_id, chapter, voice, key):
     """Only the API process commits book/annotation state; workers own temporary audio."""
     base = None
     try:
-        if stopping.is_set() or not (folder(book_id)/'book.json').exists(): return
+        # Hoist the book path: the cancel check below runs on every
+        # progress/cancel probe while rendering, and used to re-validate
+        # the book id and rebuild the path each time.
+        book_path = folder(book_id) / 'book.json'
+        if stopping.is_set() or not book_path.exists(): return
         if not update_job(book_id, key, {'state':'working', 'progress':0, 'message':'Loading narrator…'}): return
         book = load(book_id)
         base = artifact(book_id, chapter, voice)
-        def cancelled(): return stopping.is_set() or not (folder(book_id)/'book.json').exists()
+        def cancelled(): return stopping.is_set() or not book_path.exists()
         def progress(percent):
             update_job(book_id, key, {'state':'working', 'progress':percent, 'message':'Creating audio and matching the words…'})
         mapping = audio_process.render(book['chapters'][chapter]['text'], voice, chapter, base, progress, cancelled)
