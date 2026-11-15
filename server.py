@@ -727,8 +727,10 @@ def book_detail(book_id: str, request: Request):
         return JSONResponse(reader_book(b))
     return cached_json_response(key, lambda: reader_book(b), request)
 
-def artifact(book_id, chapter, voice):
-    b = load(book_id)
+def artifact(book_id, chapter, voice, book=None):
+    # Accept a book the caller already loaded: load() deep-copies the whole
+    # book (full chapter text) on every call, even on a cache hit.
+    b = book if book is not None else load(book_id)
     if chapter < 0 or chapter >= len(b['chapters']) or voice not in VOICES:
         raise HTTPException(400, 'Invalid chapter or voice')
     return folder(book_id) / f'{chapter}-{voice}'
@@ -858,7 +860,7 @@ def synthesize(book_id, chapter, voice, key):
             pipeline = KPipeline(lang_code='a', device='cpu', repo_id='hexgrad/Kokoro-82M')
         b = load(book_id)
         text = b['chapters'][chapter]['text']
-        base = artifact(book_id, chapter, voice)
+        base = artifact(book_id, chapter, voice, b)
         words = []
         cursor = 0
         frames = 0
@@ -917,7 +919,7 @@ def synthesize_in_process(book_id, chapter, voice, key):
         if stopping.is_set() or not book_path.exists(): return
         if not update_job(book_id, key, {'state':'working', 'progress':0, 'message':'Loading narrator…'}): return
         book = load(book_id)
-        base = artifact(book_id, chapter, voice)
+        base = artifact(book_id, chapter, voice, book)
         def cancelled(): return stopping.is_set() or not book_path.exists()
         def progress(percent):
             update_job(book_id, key, {'state':'working', 'progress':percent, 'message':'Creating audio and matching the words…'})
@@ -973,8 +975,8 @@ def generate(book_id: str, req: Generate):
 
 @app.get('/api/books/{book_id}/audio/{chapter}/{voice}/status')
 def status(book_id: str, chapter: int, voice: str):
-    base = artifact(book_id, chapter, voice)
     b = load(book_id)
+    base = artifact(book_id, chapter, voice, b)
     if b.get('publicationRequired'):
         p = publication_status(b)
         if voice != b.get('voice', 'am_michael'):
@@ -986,12 +988,12 @@ def status(book_id: str, chapter: int, voice: str):
 
 def timing(book_id: str, chapter: int, voice: str):
     b = load(book_id)
+    base = artifact(book_id, chapter, voice, b)
     if b.get('publicationRequired'):
-        artifact(book_id, chapter, voice)
         if voice != b.get('voice', 'am_michael') or not publication_path(b).exists():
             raise HTTPException(409, 'Your narrated EPUB is still being prepared.')
         return narrated_epub.read_timing(*narrated_epub.package_key(publication_path(b)), chapter)
-    path = Path(str(artifact(book_id, chapter, voice))+'.json')
+    path = Path(str(base)+'.json')
     if not path.exists():
         raise HTTPException(404, 'Audio not ready')
     return json.loads(path.read_text())
@@ -999,7 +1001,7 @@ def timing(book_id: str, chapter: int, voice: str):
 @app.get('/api/books/{book_id}/audio/{chapter}/{voice}/timing')
 def timing_response(book_id: str, chapter: int, voice: str, request: Request):
     b = load(book_id)
-    base = artifact(book_id, chapter, voice)
+    base = artifact(book_id, chapter, voice, b)
     path = publication_path(b) if b.get('publicationRequired') else Path(str(base)+'.json')
     key = ('timing', str(path), file_key(path), chapter, voice)
     return cached_json_response(key, lambda: timing(book_id, chapter, voice), request)
@@ -1007,8 +1009,8 @@ def timing_response(book_id: str, chapter: int, voice: str, request: Request):
 @app.api_route('/api/books/{book_id}/audio/{chapter}/{voice}/file', methods=['GET', 'HEAD'])
 def audio_file(book_id: str, chapter: int, voice: str, request: Request):
     b = load(book_id)
+    base = artifact(book_id, chapter, voice, b)
     if b.get('publicationRequired'):
-        artifact(book_id, chapter, voice)
         path = publication_path(b)
         if voice != b.get('voice', 'am_michael') or not path.exists():
             raise HTTPException(409, 'Your narrated EPUB is still being prepared.')
@@ -1031,7 +1033,7 @@ def audio_file(book_id: str, chapter: int, voice: str, request: Request):
         if partial: headers['Content-Range'] = f'bytes {start}-{end}/{size}'
         if request.method == 'HEAD': return Response(status_code=206 if partial else 200, headers=headers)
         return StreamingResponse(narrated_epub.audio_chunks(path, offset, start, end), status_code=206 if partial else 200, headers=headers)
-    path = Path(str(artifact(book_id, chapter, voice))+'.wav')
+    path = Path(str(base)+'.wav')
     if not path.exists():
         raise HTTPException(404, 'Audio not ready')
     return FileResponse(path, media_type='audio/wav')
@@ -1250,7 +1252,7 @@ def clip(book_id: str, highlight_id: str):
         except (RuntimeError, subprocess.TimeoutExpired) as exc:
             raise HTTPException(503, 'The clip could not be exported. Please try again.') from exc
         return Response(data, media_type='audio/wav', headers={'Content-Disposition': 'attachment; filename="highlight.wav"'})
-    path = str(artifact(book_id, h['chapter'], h['voice']))+'.wav'
+    path = str(artifact(book_id, h['chapter'], h['voice'], b))+'.wav'
     with sf.SoundFile(path) as source:
         source.seek(round(h['start']*source.samplerate))
         samples = source.read(round((h['end']-h['start'])*source.samplerate))
