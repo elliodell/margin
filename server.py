@@ -270,13 +270,19 @@ def merge_highlight_group(book, group):
             return kept
     # Different voices have different clocks: derive the union from one voice's
     # word map, preserving any audio padding saved with that voice.
+    # Group timed highlights by voice once instead of rescanning the group
+    # for every voice tried below.
+    timed_by_voice = {}
+    for h in group:
+        if h.get('start') is not None and h.get('end') is not None:
+            timed_by_voice.setdefault(h['voice'], []).append(h)
     for voice in dict.fromkeys(h['voice'] for h in group):
         base = folder(book['id']) / f"{kept['chapter']}-{voice}"
         timing_file = Path(str(base)+'.json')
         if timing_file.exists() and Path(str(base)+'.wav').exists():
             span = selection_audio_range(json.loads(timing_file.read_text()), first, last)
             if span['start'] is not None:
-                timed = [h for h in group if h['voice'] == voice and h.get('start') is not None and h.get('end') is not None]
+                timed = timed_by_voice.get(voice, [])
                 kept.update(voice=voice, start=min([span['start']]+[h['start'] for h in timed]),
                             end=max([span['end']]+[h['end'] for h in timed]))
                 return kept
