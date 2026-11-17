@@ -105,3 +105,8 @@ configure those scripts before use; they are not part of the unit-test command.
 - `ios/`: SwiftUI/UIKit app and native core tests.
 - [CLAUDE.md](CLAUDE.md): repository-relative development handoff.
 - [THIRD_PARTY.md](THIRD_PARTY.md): dependency and asset scope.
+
+
+### Spreadsheet exports
+
+Use **Spreadsheet CSV** to open highlights in Excel or other spreadsheet programs. It prefixes formula-like cells with a literal-text marker. **Readwise CSV** remains an unchanged, machine-readable import format; do not open that raw export in a spreadsheet. Both options work online and offline.

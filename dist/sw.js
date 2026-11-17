@@ -1,4 +1,4 @@
-const VERSION='20261010-speed-dial';
+const VERSION='20261117-safe-csv';
 const SHELL='margin-shell-'+VERSION;
 importScripts('/offline-store.js?v='+VERSION);
 const Store=self.MarginOfflineStore;
@@ -51,3 +51,4 @@ self.addEventListener('fetch',event=>{
   if(url.origin!==self.location.origin||!['GET','HEAD'].includes(request.method)||request.headers.has('X-Margin-Download'))return;
   event.respondWith(handle(request));
 });
+

@@ -223,10 +223,11 @@
       return `${chapter.title} · ${h.start!=null&&h.end!=null?h.start.toFixed(1)+'–'+h.end.toFixed(1)+'s':'Audio not ready'} · ${source} characters ${h.charStart}–${h.charEnd}`;
     };
     let data,type,filename;
-    if(kind==='csv'){
-      const row=values=>values.map(v=>'"'+String(v??'').replaceAll('"','""')+'"').join(',');
+    if(kind==='csv'||kind==='csv-spreadsheet'){
+      const cell=v=>{const text=String(v??'');return kind==='csv-spreadsheet'&&/^[\s]*[=+@-]/u.test(text)?"'"+text:text;};
+      const row=values=>values.map(v=>'"'+cell(v).replaceAll('"','""')+'"').join(',');
       data='\ufeff'+[['Highlight','Title','Author','Note','Location','Date'],...b.highlights.map(h=>[h.text,b.title,b.author,[h.note,location(h)].filter(Boolean).join('\n'),h.charStart,h.created])].map(row).join('\r\n');
-      type='text/csv';filename='readwise-highlights.csv';
+      type='text/csv';filename=kind==='csv-spreadsheet'?'spreadsheet-highlights.csv':'readwise-highlights.csv';
     }else{
       const escape=s=>String(s||'').replace(/[\\`*_{}\[\]()<>#+.!|~-]/g,'\\$&');
       data=[`# ${escape(b.title)} — Highlights`,escape(b.author),...b.highlights.flatMap(h=>[`## ${escape(location(h))}`,'> '+escape(h.text).replaceAll('\n','\n> '),escape(h.note)])].join('\n\n');
@@ -238,3 +239,4 @@
   ready.then(()=>sync());window.addEventListener('online',()=>sync());
   setInterval(()=>sync(),30000);
 })();
+
