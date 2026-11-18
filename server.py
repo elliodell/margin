@@ -1264,6 +1264,13 @@ def clip(book_id: str, highlight_id: str):
         sf.write(out, samples, source.samplerate, format='WAV', subtype='PCM_16')
     return Response(out.getvalue(), media_type='audio/wav', headers={'Content-Disposition': 'attachment; filename="highlight.wav"'})
 
+def spreadsheet_cell(value):
+    """Keep formulas literal without changing the machine-readable Readwise export."""
+    if isinstance(value, str) and value.lstrip().startswith(('=', '+', '-', '@')):
+        return "'" + value
+    return value
+
+
 @app.get('/api/books/{book_id}/export/{kind}')
 def export(book_id: str, kind: str):
     import html
@@ -1277,13 +1284,17 @@ def export(book_id: str, kind: str):
             label = f'PDF page {pages[0]}' if pages[0] == pages[-1] else f'PDF pages {pages[0]}–{pages[-1]}'
             source = label + ' · Text'
         return f"{chapter['title']} · {audio} · {source} characters {h['charStart']}–{h['charEnd']}"
-    if kind == 'csv':
+    if kind in {'csv', 'csv-spreadsheet'}:
         out = io.StringIO(newline='')
         writer = csv.writer(out)
         writer.writerow(['Highlight', 'Title', 'Author', 'Note', 'Location', 'Date'])
         for h in b['highlights']:
-            writer.writerow([h['text'], b['title'], b['author'], '\n'.join(filter(None,[h['note'], location(h)])), h['charStart'], h['created']])
-        return Response('\ufeff'+out.getvalue(), media_type='text/csv', headers={'Content-Disposition': 'attachment; filename="readwise-highlights.csv"'})
+            row = [h['text'], b['title'], b['author'], '\n'.join(filter(None,[h['note'], location(h)])), h['charStart'], h['created']]
+            if kind == 'csv-spreadsheet':
+                row = [spreadsheet_cell(value) for value in row]
+            writer.writerow(row)
+        filename = 'spreadsheet-highlights.csv' if kind == 'csv-spreadsheet' else 'readwise-highlights.csv'
+        return Response('\ufeff'+out.getvalue(), media_type='text/csv', headers={'Content-Disposition': f'attachment; filename="{filename}"'})
     if kind == 'md':
         # Escape user text so imported Markdown stays literal and cannot embed remote images.
         def md(value):
@@ -1301,3 +1312,4 @@ def export(book_id: str, kind: str):
     raise HTTPException(404)
 
 app.mount('/', StaticFiles(directory=ROOT / 'dist', html=True), name='ui')
+

@@ -1025,6 +1025,7 @@ audio.onended=guard(async()=>{
   if(chapter+1<book.chapters.length)await moveToChapter(chapter+1,true,false);
   else{pausePlayback();notify('You’ve reached the end of this book.');}
 });
+$('csv-spreadsheet').onclick=()=>{if(window.MarginOffline)return window.MarginOffline.exportBook(book,'csv-spreadsheet');window.location.href=`/api/books/${book.id}/export/csv-spreadsheet`;};
 $('csv').onclick=()=>{if(window.MarginOffline)return window.MarginOffline.exportBook(book,'csv');window.location.href=`/api/books/${book.id}/export/csv`;};
 $('html').onclick=()=>{if(window.MarginOffline)return window.MarginOffline.exportBook(book,'md');window.location.href=`/api/books/${book.id}/export/md`;};
 document.addEventListener('keydown',e=>{
@@ -1145,3 +1146,4 @@ if(document.modelContext?.registerTool){
   },{signal:lifetime.signal})).catch(()=>{});
   window.addEventListener('pagehide',()=>lifetime.abort(),{once:true});
 }
+

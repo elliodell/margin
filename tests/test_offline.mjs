@@ -189,3 +189,17 @@ test('Annotation-only sync retains downloaded text and serves new notes offline'
   assert.equal((await response.json()).highlights.length,1);
   assert.equal((await p.S.savedBook(id)).highlights.length,1);
 });
+
+
+test('Spreadsheet CSV neutralizes formulas while Readwise CSV preserves source text',async()=>{
+  const p=environment();await p.O.ready;
+  for(const value of ['=1+1','+1+1','-1+1','@SUM(1)','\t=1+1','\r\n=1+1','  =1+1']){
+    const b={...book,title:value,author:value,highlights:[{text:value,note:value,chapter:0,charStart:0,charEnd:4,created:'2026-11-17'}]};
+    p.O.exportBook(b,'csv-spreadsheet');let result=p.exported();
+    assert.equal(result.filename,'spreadsheet-highlights.csv');
+    assert.ok((await result.blob.text()).includes(`"'${value}","'${value}","'${value}"`));
+    p.O.exportBook(b,'csv');result=p.exported();
+    assert.equal(result.filename,'readwise-highlights.csv');
+    assert.ok((await result.blob.text()).includes(`"${value}","${value}","${value}"`));
+  }
+});
