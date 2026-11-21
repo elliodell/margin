@@ -1,5 +1,5 @@
 kokoro==0.9.4
-fastapi==0.161.0
+fastapi==0.163.2
 uvicorn==0.54.0
 python-multipart==0.0.31
 beautifulsoup4==4.13.4
