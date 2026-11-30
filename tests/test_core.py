@@ -35,6 +35,21 @@ class CoreTests(unittest.TestCase):
         self.assertIn('Hello & welcome.',b['chapters'][0]['text'])
         self.assertNotIn('evil',str(b))
         self.assertEqual(b['chapters'][1]['text'].count('Only once.'),1)
+    def test_epub_image_alt_text_is_read(self):
+        buf=io.BytesIO()
+        with zipfile.ZipFile(buf,'w') as z:
+            z.writestr('META-INF/container.xml','<container><rootfiles><rootfile full-path="OPS/book.opf"/></rootfiles></container>')
+            z.writestr('OPS/book.opf','<package xmlns="http://www.idpf.org/2007/opf"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Pictures</dc:title></metadata><manifest><item id="a" href="one.xhtml" media-type="application/xhtml+xml"/><item id="b" href="two.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="a"/><itemref idref="b"/></spine></package>')
+            z.writestr('OPS/one.xhtml','<html><body><h1>Maps</h1><p>Before <img src="a.png" alt="A  small   compass"/> after.</p>'
+                       '<figure><img src="b.png" alt="Map of the harbour."/><figcaption>Fig 1</figcaption></figure>'
+                       '<div><img src="c.png" alt=""/><img src="d.png"/><img src="e.png" alt="Flourish" role="presentation"/><img src="f.png" alt="Hidden" aria-hidden="true"/></div>'
+                       '<ul><li><img src="g.png" alt="Bullet icon"/> Item</li></ul><p>End.</p></body></html>')
+            z.writestr('OPS/two.xhtml','<html><body><div><img src="cover.png" alt="Cover art"/></div></body></html>')
+        b=server.parse_epub(buf.getvalue())
+        self.assertEqual(b['chapters'][0]['text'].split('\n\n'),['Maps','Before Image: A small compass. after.','Image: Map of the harbour.','Image: Bullet icon. Item','End.'])
+        self.assertNotIn('Flourish',str(b))
+        self.assertNotIn('Hidden',str(b))
+        self.assertEqual(b['chapters'][1]['text'],'Image: Cover art.')
     def test_epub_metadata_is_capped_and_empty_values_fall_back(self):
         buf=io.BytesIO()
         with zipfile.ZipFile(buf,'w') as z:
