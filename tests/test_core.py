@@ -29,6 +29,9 @@ class CoreTests(unittest.TestCase):
             z.writestr('OPS/one.xhtml','<html><body><h1>First</h1><p>Hello &amp; welcome.</p><script>evil()</script></body></html>')
             z.writestr('OPS/two.xhtml','<html><body><h1>Second</h1><blockquote><p>Only once.</p></blockquote></body></html>')
         return buf.getvalue()
+    def test_silent_lead_in_is_served_without_a_generated_file(self):
+        result=self.client.get('/start-listening.wav')
+        self.assertEqual((result.status_code,result.headers['content-type'],result.content[:4]),(200,'audio/wav',b'RIFF'))
     def test_epub_spine_and_safe_text(self):
         b=server.parse_epub(self.epub())
         self.assertEqual([c['title'] for c in b['chapters']],['First','Second'])

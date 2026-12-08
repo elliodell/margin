@@ -1,8 +1,8 @@
-const VERSION='20261117-safe-csv';
+const VERSION='20261208-feeds';
 const SHELL='margin-shell-'+VERSION;
 importScripts('/offline-store.js?v='+VERSION);
 const Store=self.MarginOfflineStore;
-const ASSETS=['/','/app.js?v='+VERSION,'/reader.js?v='+VERSION,'/style.css?v='+VERSION,'/offline-store.js?v='+VERSION,'/offline.js?v='+VERSION,'/manifest.webmanifest','/icon.svg','/start-listening.wav'];
+const ASSETS=['/','/app.js?v='+VERSION,'/feeds.js?v='+VERSION,'/reader.js?v='+VERSION,'/style.css?v='+VERSION,'/offline-store.js?v='+VERSION,'/offline.js?v='+VERSION,'/manifest.webmanifest','/icon.svg','/start-listening.wav'];
 self.addEventListener('install',event=>event.waitUntil((async()=>{await (await caches.open(SHELL)).addAll(ASSETS);await self.skipWaiting();})()));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
   for(const name of await caches.keys())if(name.startsWith('margin-shell-')&&name!==SHELL)await caches.delete(name);

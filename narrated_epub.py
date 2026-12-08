@@ -149,7 +149,7 @@ def build(book, directory, target, progress=lambda _: None, cancelled=lambda: Fa
             opf = HEADER + '<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="book-id">'
             opf += '<metadata xmlns:dc="http://purl.org/dc/elements/1.1/">'
             opf += f'<dc:identifier id="book-id">urn:uuid:{uuid.UUID(book["id"])}</dc:identifier><dc:title>{escape(book_title)}</dc:title><dc:creator>{escape(author)}</dc:creator><dc:language>en</dc:language>'
-            opf += f'<meta property="dcterms:modified">{modified}</meta><meta property="media:duration">{clock(sum(durations))}</meta><meta property="media:active-class">margin-active</meta><meta property="media:narrator">Kokoro {escape(voice.removeprefix("am_").title())}</meta>'
+            opf += f'<meta property="dcterms:modified">{modified}</meta><meta property="media:duration">{clock(sum(durations))}</meta><meta property="media:active-class">margin-active</meta><meta property="media:narrator">{escape(author if book.get("narration") == "original" else "Kokoro " + voice.removeprefix("am_").title())}</meta>'
             opf += ''.join(f'<meta property="media:duration" refines="#mo{i}">{clock(d)}</meta>' for i, d in enumerate(durations))
             opf += '</metadata><manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="css" href="style.css" media-type="text/css"/><item id="margin" href="margin.json" media-type="application/json"/>'
             opf += ''.join(manifest) + '</manifest><spine>' + ''.join(spine) + '</spine></package>'
