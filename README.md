@@ -6,8 +6,7 @@
 
 Margin reads your books and articles aloud, plays your podcasts, and saves the
 passages worth keeping with one tap. It is an open-source take on
-[Snipd](https://www.snipd.com) that runs on your own Mac, so your library and
-your highlights stay yours.
+[Snipd](https://www.snipd.com) that runs on your own Mac.
 
 - 📚 **Books**: bring an EPUB or PDF and listen, with the text following along.
 - 📡 **Feeds**: follow any podcast, blog or newsletter by its RSS feed.
