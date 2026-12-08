@@ -67,41 +67,26 @@ your devices:
 
 3. Open the `https://…ts.net` address it prints on your phone.
 
-That command turns on Tailscale Serve for Margin and records the one address
-and account allowed to use it. Margin is never placed on the public internet,
-and it refuses Tailscale Funnel requests. Run it with `--off` to undo it. If
-Tailscale asks you to enable HTTPS for your tailnet, open the link it prints.
+Only your Tailscale account can open that address; it is never on the public
+internet. Run the command with `--off` to undo it.
 
-To keep Margin running after you log in, run
-`.venv/bin/python install_background.py` once.
-
-For the native iPhone app, see [ios/README.md](ios/README.md). You build it
-with your own Apple developer team; none is included.
+There is also a native iPhone app you can build yourself: see
+[ios/README.md](ios/README.md).
 
 ## Your data
 
-Everything lives in the `data/` folder next to the code, which Git ignores:
-books, highlights, reading positions, followed feeds, audio and downloaded
-models. Back that folder up to keep your library. Nothing is sent anywhere
-except the requests you ask for: feed and article fetches, and the one-time
-model downloads.
-
-Import only material you have the right to use. Scanned PDFs need OCR first.
+Your library, highlights and feeds live in the `data/` folder next to the code.
+Back that folder up to keep them. Nothing leaves your computer.
 
 ## Develop
 
 ```sh
-.venv/bin/python -m pip install httpx
-PYTHONDONTWRITEBYTECODE=1 HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 \
-  .venv/bin/python -m unittest discover -s tests -p 'test_*.py'
+.venv/bin/python -m unittest discover -s tests
 node --test tests/test_*.mjs
 swift test --package-path ios
 ```
 
-The tests use synthetic fixtures and temporary libraries, and they mock
-narration and transcription, so no models are downloaded. `dist/` is the
-hand-written web app; there is no build step. [CLAUDE.md](CLAUDE.md) describes
-the architecture and the data contracts to preserve, and
+[CLAUDE.md](CLAUDE.md) describes the architecture, and
 [THIRD_PARTY.md](THIRD_PARTY.md) lists dependency licenses.
 
 ## License

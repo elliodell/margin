@@ -58,8 +58,7 @@ books, annotations, recordings, model caches, signing identities, and service
 logs must never enter Git. Native server defaults are neutral; configure an own
 private address through Settings or `MARGIN_SERVER_URL`.
 
-The app icon is generated from `scripts/create_app_icon.swift` before a native
-build. `Start Margin.command` installs dependencies on first run and starts the
+The app icon is checked in; `scripts/create_app_icon.swift` redraws it. `Start Margin.command` installs dependencies on first run and starts the
 server; the browser app needs no build or asset step.
 No dependencies are vendored; consult `THIRD_PARTY.md` before distributing a
 packaged application or model assets.
