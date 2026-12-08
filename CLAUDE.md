@@ -1,9 +1,8 @@
 # Margin development handoff
 
-This is a clean source snapshot prepared on 2026-10-09. Start with `README.md` and
-`ios/README.md`; commands there are relative to the repository root. The private
-working installation, its library, credentials, account-specific settings, and
-local history are not included.
+Start with `README.md` and `ios/README.md`; commands there are relative to the
+repository root. This is a public repository: no library, credentials,
+account-specific settings, hostnames or personal details belong in it.
 
 ## Architecture
 
@@ -18,6 +17,15 @@ text, and `narrated_epub.py` creates and validates the completed narrated EPUB 3
 The reader opens only completed publications. Packaging uses a separate queue
 and `ffmpeg`. `dist/` is the editable browser source, including offline storage
 and the service worker; it is not disposable build output.
+
+`feeds.py` follows RSS/Atom feeds: guarded fetching (public http(s) only, size
+and time bounded), parsing, article extraction and transcript assembly. The
+endpoints in `server.py` turn an entry into an ordinary book. An article is one
+chapter queued for narration. A podcast episode is decoded with `ffmpeg` and
+transcribed by `transcribe_worker.py` (optional `faster-whisper`), then written
+as that chapter's `0-<voice>.wav` and timing JSON, so playback, highlights and
+packaging treat it like narrated text. `data/feeds.json` holds subscriptions;
+entry bodies are not stored. `dist/feeds.js` is the self-contained Feeds UI.
 
 `ios/Margin/` contains the SwiftUI/UIKit app, API, native playback/downloads, and
 persistent client state. `ios/Package.swift` exposes the dependency-free core for
@@ -43,7 +51,9 @@ avoid live services and real TTS; preview scripts deliberately start fixtures on
 19484. The smoke script and synthesis benchmarks are separate opt-in tools.
 Starting the actual server can resume pending narration and migrations.
 
-Keep loopback binding and exact-host/account checks. Private connection state,
+Keep loopback binding and exact-host/account checks. Every address taken from a
+feed is untrusted: fetch only through `feeds.fetch`/`feeds.download`, and render
+feed text escaped. `configure_phone.py` enables Tailscale Serve, never Funnel. Private connection state,
 books, annotations, recordings, model caches, signing identities, and service
 logs must never enter Git. Native server defaults are neutral; configure an own
 private address through Settings or `MARGIN_SERVER_URL`.

@@ -41,11 +41,15 @@ import narrated_epub
 import epub_parts
 from audio_scheduler import FairAudioExecutor
 import audio_process
+import feeds
 
 lock = threading.RLock()
 executor = FairAudioExecutor()
 publication_executor = ThreadPoolExecutor(max_workers=1)
 publication_jobs = {}
+# One feed entry at a time: an article fetch or a podcast transcription.
+feed_executor = ThreadPoolExecutor(max_workers=1)
+feed_jobs = {}
 jobs = {}
 pipeline = None
 parallel_audio = False
@@ -100,6 +104,7 @@ async def lifespan(app):
         worker.join(timeout=2)
         executor.shutdown(wait=False, cancel_futures=True)
         publication_executor.shutdown(wait=False, cancel_futures=True)
+        feed_executor.shutdown(wait=False, cancel_futures=True)
 
 app = FastAPI(lifespan=lifespan)
 
@@ -179,7 +184,7 @@ async def local_only(request: Request, call_next):
         return Response('Cross-origin write denied', status_code=403)
     response = await call_next(request)
     response.headers['X-Content-Type-Options'] = 'nosniff'
-    if request.url.path in {'/', '/index.html', '/app.js', '/style.css', '/api/reading-state'} or request.url.path.startswith('/api/books') and not request.url.path.endswith(('/file', '/clip')):
+    if request.url.path in {'/', '/index.html', '/app.js', '/feeds.js', '/style.css', '/api/reading-state'} or request.url.path.startswith('/api/feeds') or request.url.path.startswith('/api/books') and not request.url.path.endswith(('/file', '/clip')):
         response.headers['Cache-Control'] = 'no-store'
     return response
 
@@ -1310,6 +1315,203 @@ def export(book_id: str, kind: str):
             content += f'<section><h2>{e(location(h))}</h2><blockquote>{e(h["text"])}</blockquote><p>{e(h["note"])}</p></section>'
         return Response(content+'</body></html>', media_type='text/html', headers={'Content-Disposition': 'attachment; filename="reader-highlights.html"'})
     raise HTTPException(404)
+
+# ---- Feeds: follow RSS/Atom sources and turn entries into library books ----
+
+class FeedAddress(BaseModel):
+    model_config = {'extra': 'forbid'}
+    url: str = Field(min_length=1, max_length=2000)
+
+class FeedImport(BaseModel):
+    model_config = {'extra': 'forbid'}
+    voice: str = DEFAULT_IMPORT_VOICE
+
+def feed_summary(feed):
+    imported = feed.get('imported', {})
+    items = []
+    for item in feed.get('items', []):
+        book_id = imported.get(item['id'])
+        if book_id and not (folder(book_id) / 'book.json').exists():
+            book_id = None
+        job = None if book_id else feed_jobs.get((feed['id'], item['id']))
+        items.append({**item, 'audio': bool(item.get('audio')),
+                      **({'bookId': book_id} if book_id else {}), **({'job': job} if job else {})})
+    return {'id': feed['id'], 'url': feed['url'], 'title': feed.get('title', ''), 'link': feed.get('link', ''),
+            'refreshedAt': feed.get('refreshedAt', 0), 'error': feed.get('error', ''), 'items': items}
+
+def find_feed(store, feed_id):
+    feed = next((f for f in store['feeds'] if f['id'] == feed_id), None) if BOOK_ID.fullmatch(feed_id) else None
+    if feed is None:
+        raise HTTPException(404, 'Feed not found')
+    return feed
+
+def store_feed_items(feed, parsed):
+    feed.update(title=parsed['title'], link=parsed['link'], refreshedAt=time.time(), error='',
+                items=[feeds.public_item(item) for item in parsed['items']])
+
+@app.get('/api/feeds')
+def list_feeds():
+    with lock:
+        store = feeds.load_store(DATA)
+        return {'feeds': [feed_summary(f) for f in store['feeds']], 'podcastSetup': feeds.podcast_support()}
+
+@app.post('/api/feeds')
+def add_feed(req: FeedAddress):
+    try:
+        url, parsed = feeds.subscribe(req.url)
+    except feeds.FeedError as exc:
+        raise HTTPException(400, str(exc))
+    with lock:
+        store = feeds.load_store(DATA)
+        feed = next((f for f in store['feeds'] if f['url'] == url), None)
+        if feed is None:
+            if len(store['feeds']) >= feeds.MAX_FEEDS:
+                raise HTTPException(400, f'Unfollow a feed first; Margin keeps up to {feeds.MAX_FEEDS}.')
+            feed = {'id': uuid.uuid4().hex, 'url': url, 'added': time.time(), 'imported': {}}
+            store['feeds'].insert(0, feed)
+        store_feed_items(feed, parsed)
+        feeds.save_store(DATA, store)
+        return feed_summary(feed)
+
+@app.post('/api/feeds/refresh')
+def refresh_feeds(feed: str | None = None):
+    """Refresh one feed now, or every feed not checked in the last half hour."""
+    with lock:
+        store = feeds.load_store(DATA)
+        if feed is not None:
+            targets = [find_feed(store, feed)]
+        else:
+            targets = [f for f in store['feeds'] if time.time() - f.get('refreshedAt', 0) > 1800]
+        targets = [(f['id'], f['url']) for f in targets]
+    def read(target):
+        try:
+            return target[0], feeds.refresh(target[1]), ''
+        except feeds.FeedError as exc:
+            return target[0], None, str(exc)
+        except Exception:
+            logger.exception('Could not refresh feed %s', target[0])
+            return target[0], None, 'This feed could not be read.'
+    if targets:
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            results = list(pool.map(read, targets))
+        with lock:
+            store = feeds.load_store(DATA)
+            for feed_id, parsed, error in results:
+                saved = next((f for f in store['feeds'] if f['id'] == feed_id), None)
+                if saved is None:
+                    continue
+                if parsed:
+                    store_feed_items(saved, parsed)
+                else:
+                    saved.update(error=error, refreshedAt=time.time())
+            feeds.save_store(DATA, store)
+    return list_feeds()
+
+@app.delete('/api/feeds/{feed_id}')
+def remove_feed(feed_id: str):
+    """Unfollow. Books already added from this feed stay in the library."""
+    with lock:
+        store = feeds.load_store(DATA)
+        store['feeds'].remove(find_feed(store, feed_id))
+        feeds.save_store(DATA, store)
+    return {'ok': True}
+
+@app.post('/api/feeds/{feed_id}/items/{item_id}/import')
+def import_feed_item(feed_id: str, item_id: str, req: FeedImport):
+    if req.voice not in VOICES:
+        raise HTTPException(400, 'Invalid voice')
+    with lock:
+        feed = find_feed(feeds.load_store(DATA), feed_id)
+        item = next((i for i in feed.get('items', []) if i['id'] == item_id), None)
+        if item is None:
+            raise HTTPException(404, 'This entry is no longer in the feed.')
+        book_id = feed.get('imported', {}).get(item_id)
+        if book_id and (folder(book_id) / 'book.json').exists():
+            return {'state': 'ready', 'bookId': book_id}
+        key = (feed_id, item_id)
+        if feed_jobs.get(key, {}).get('state') in {'queued', 'working'}:
+            return feed_jobs[key]
+        if item.get('audio'):
+            missing = feeds.podcast_support()
+            if missing:
+                raise HTTPException(409, missing)
+        if stopping.is_set():
+            raise HTTPException(503, 'Margin is restarting. Try again in a moment.')
+        queued = feed_jobs[key] = {'state': 'queued', 'percent': 0, 'message': 'Waiting…'}
+        feed_executor.submit(run_feed_import, feed_id, item_id, req.voice)
+        return queued  # The job may already have finished and cleared itself.
+
+def run_feed_import(feed_id, item_id, voice):
+    key = (feed_id, item_id)
+    def note(percent, message):
+        with lock:
+            feed_jobs[key] = {'state': 'working', 'percent': max(0, min(99, percent)), 'message': message}
+    try:
+        with lock:
+            feed = find_feed(feeds.load_store(DATA), feed_id)
+            item = next(i for i in feed.get('items', []) if i['id'] == item_id)
+        note(2, 'Reading the feed…')
+        try:
+            # Entry bodies are not kept on disk; read the current copy.
+            item = next((i for i in feeds.refresh(feed['url'])['items'] if i['id'] == item_id), item)
+        except feeds.FeedError:
+            pass
+        book = {'id': uuid.uuid4().hex, 'title': item['title'][:500] or 'Untitled',
+                'author': feed.get('title', '')[:500] or 'Unknown source', 'highlights': [],
+                'voice': voice, 'publicationRequired': True,
+                **({'sourceUrl': item['link']} if item.get('link') else {})}
+        if item.get('audio'):
+            import_episode(book, item, note)
+        else:
+            note(10, 'Reading the article…')
+            book.update(sourceFormat='article', chapters=[{'title': book['title'][:200], 'text': feeds.article(item), 'href': 'article.xhtml'}])
+            with lock:
+                if stopping.is_set():
+                    raise InterruptedError('Stopping')
+                save(book)
+                generate(book['id'], Generate(chapter=0, voice=voice))
+        with lock:
+            store = feeds.load_store(DATA)
+            saved = next((f for f in store['feeds'] if f['id'] == feed_id), None)
+            if saved is not None:
+                saved.setdefault('imported', {})[item_id] = book['id']
+                feeds.save_store(DATA, store)
+            feed_jobs.pop(key, None)
+    except (InterruptedError, HTTPException, StopIteration):
+        feed_jobs.pop(key, None)  # Stopping, or unfollowed meanwhile.
+    except feeds.FeedError as exc:
+        feed_jobs[key] = {'state': 'error', 'percent': 0, 'message': str(exc)}
+    except Exception:
+        logger.exception('Could not add feed entry %s', item_id)
+        feed_jobs[key] = {'state': 'error', 'percent': 0, 'message': 'This entry could not be added. Try again.'}
+
+def import_episode(book, item, note):
+    """A podcast episode keeps its own audio; a local transcript supplies the text.
+
+    The transcript and decoded audio are written exactly like one narrated
+    chapter, so playback, highlights and EPUB packaging need no special case.
+    """
+    voice = book['voice']
+    with tempfile.TemporaryDirectory(prefix='.import-', dir=DATA) as staging:
+        directory = Path(staging) / book['id']
+        directory.mkdir()
+        base = str(directory / f'0-{voice}')
+        feeds.download(item['audio'], directory / 'source.audio',
+                       lambda p: note(3 + round(p * .17), 'Downloading the episode…'), stopping.is_set)
+        note(20, 'Preparing the audio…')
+        duration = feeds.to_wav(directory / 'source.audio', base + '.wav', stopping.is_set)
+        note(22, 'Transcribing the episode on this computer…')
+        segments = feeds.transcribe(base + '.wav', lambda p: note(22 + round(p * .76), 'Transcribing the episode on this computer…'), stopping.is_set)
+        text, words = feeds.transcript_document(segments, duration)
+        book.update(sourceFormat='podcast', narration='original',
+                    chapters=[{'title': book['title'][:200], 'text': text, 'href': 'episode.xhtml'}])
+        Path(base + '.json').write_text(json.dumps({'duration': duration, 'words': words, 'voice': voice, 'chapter': 0}))
+        (directory / 'book.json').write_text(json.dumps(book, ensure_ascii=False))
+        with lock:
+            if stopping.is_set():
+                raise InterruptedError('Stopping')
+            directory.rename(folder(book['id']))
+    queue_publication(load(book['id']))
 
 app.mount('/', StaticFiles(directory=ROOT / 'dist', html=True), name='ui')
 

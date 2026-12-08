@@ -43,3 +43,7 @@ xcuserdata/
 
 # Reproduce this icon from scripts/create_app_icon.swift.
 /ios/Margin/Assets.xcassets/AppIcon.appiconset/AppIcon.png
+
+# Local agent worktrees and settings.
+/.claude/worktrees/
+/.claude/settings.local.json

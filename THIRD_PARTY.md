@@ -16,6 +16,7 @@ license grant for Margin. Package versions are in the requirements files.
 | uvicorn, psutil, pypdf, SoundFile | BSD-3-Clause |
 | python-multipart | Apache-2.0 |
 | pdfminer.six | MIT |
+| faster-whisper, CTranslate2 (optional, podcast transcripts) | MIT |
 | Torch | Multiple Apache, BSD, BSL and MIT notices |
 | phonemizer-fork (transitive) | GPLv3 or later |
 | espeakng-loader (transitive) | No license declared in inspected metadata |
@@ -31,4 +32,6 @@ generated as silence using Python's standard library. Original binary assets,
 third-party books/articles, crawled archives, audio, and personal fixtures are
 excluded. Tests construct their synthetic documents at runtime.
 
-No project-wide license was selected as part of preparing this source snapshot.
+Margin's own source is released under the MIT License; see `LICENSE`. That
+license does not extend to dependencies, model weights or voices, which are
+downloaded separately under their own terms.
