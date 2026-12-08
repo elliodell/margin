@@ -27,8 +27,8 @@ other bundled components before redistributing a packaged application. Missing
 license metadata is not permission to copy a dependency into this repository.
 
 The geometric bookmark SVG and Swift icon drawing are maintained source. The
-PNG icon is generated locally from that drawing. The playback lead-in WAV is
-generated as silence using Python's standard library. Original binary assets,
+PNG icon is generated locally from that drawing. The playback lead-in is
+silence the server generates with Python's standard library. Original binary assets,
 third-party books/articles, crawled archives, audio, and personal fixtures are
 excluded. Tests construct their synthetic documents at runtime.
 

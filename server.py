@@ -17,6 +17,7 @@ import threading
 import tempfile
 import time
 import uuid
+import wave
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
@@ -1512,6 +1513,20 @@ def import_episode(book, item, note):
                 raise InterruptedError('Stopping')
             directory.rename(folder(book['id']))
     queue_publication(load(book['id']))
+
+def silence():
+    out = io.BytesIO()
+    with wave.open(out, 'wb') as output:
+        output.setnchannels(1); output.setsampwidth(2); output.setframerate(16000)
+        output.writeframes(bytes(640))
+    return out.getvalue()
+
+SILENCE = silence()
+
+@app.get('/start-listening.wav')
+def start_listening():
+    """A moment of silence the player starts during a tap, so Safari allows playback."""
+    return Response(SILENCE, media_type='audio/wav', headers={'Cache-Control': 'public, max-age=86400'})
 
 app.mount('/', StaticFiles(directory=ROOT / 'dist', html=True), name='ui')
 

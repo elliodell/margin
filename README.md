@@ -1,4 +1,6 @@
-# Margin
+<p align="center"><img src="dist/icon.svg" width="96" alt="Margin logo"></p>
+
+<h1 align="center">Margin</h1>
 
 Margin is a self-hosted reader for things you would rather listen to. It is
 intended as an open-source take on [Snipd](https://www.snipd.com): press one
@@ -21,20 +23,17 @@ Margin is an independent project and is not affiliated with Snipd.
 
 ## Set up
 
-You need macOS, Python 3.11 and `ffmpeg` (`brew install ffmpeg`).
+On a Mac with [Homebrew](https://brew.sh):
 
 ```sh
+brew install python@3.11 ffmpeg
 git clone https://github.com/elliodell/margin.git && cd margin
-python3.11 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python scripts/prepare_web_assets.py
-.venv/bin/python resume_audio.py
+./Start\ Margin.command
 ```
 
-Open <http://127.0.0.1:19483> and import a book, or choose **Try a sample
-book**. The first narration downloads the Kokoro voice model. Keep the terminal
-open while you use Margin; Control-C stops it. Later, double-click
-`Start Margin.command` to start it again.
+The first start installs Margin and opens it in your browser. Import a book or
+choose **Try a sample book**. To start it again later, double-click
+`Start Margin.command`.
 
 ## Feeds
 
@@ -87,8 +86,7 @@ models. Back that folder up to keep your library. Nothing is sent anywhere
 except the requests you ask for: feed and article fetches, and the one-time
 model downloads.
 
-Import only material you have the right to use. PDF scans need OCR first, and
-complex PDF layouts can extract imperfectly.
+Import only material you have the right to use. Scanned PDFs need OCR first.
 
 ## Develop
 
