@@ -12,7 +12,7 @@ back online.
 3. To use it on your phone, pick your own team under Signing & Capabilities,
    run it on the phone, and enter your Margin address in the app's Settings.
    That is the `https://…ts.net` address from `configure_phone.py`; see
-   [Use it on your phone](../README.md#use-it-on-your-phone).
+   [Use Margin on your phone](../docs/phone.md).
 
 ## Good to know
 
