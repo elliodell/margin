@@ -20,6 +20,7 @@ the third.
 | `server.py` | The API and the library on disk. |
 | `audio_*.py` | Narration with Kokoro. |
 | `feeds.py`, `transcribe_worker.py` | Feeds, articles and podcast transcripts. |
+| `readwise_sync.py` | Optional uploads to Readwise. |
 | `narrated_epub.py`, `epub_parts.py`, `pdf_import.py` | Importing books and building the narrated EPUB. |
 | `dist/` | The web app, written by hand. There is no build step. |
 | `ios/` | The native iPhone app. |

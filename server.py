@@ -43,6 +43,7 @@ import epub_parts
 from audio_scheduler import FairAudioExecutor
 import audio_process
 import feeds
+from readwise_sync import ReadwiseSync, ReadwiseError
 
 lock = threading.RLock()
 executor = FairAudioExecutor()
@@ -97,10 +98,12 @@ async def lifespan(app):
     migrate_publications()
     worker = threading.Thread(target=retry_loop, name='audio-retries', daemon=True)
     worker.start()
+    readwise.start()
     try:
         yield
     finally:
         stopping.set()
+        readwise.stop()
         audio_process.shutdown()
         worker.join(timeout=2)
         executor.shutdown(wait=False, cancel_futures=True)
@@ -184,6 +187,8 @@ async def local_only(request: Request, call_next):
     if request.method not in {'GET', 'HEAD', 'OPTIONS'} and origin and origin != expected_origin:
         return Response('Cross-origin write denied', status_code=403)
     response = await call_next(request)
+    if request.url.path.startswith('/api/integrations/'):
+        response.headers['Cache-Control'] = 'no-store'
     response.headers['X-Content-Type-Options'] = 'nosniff'
     if request.url.path in {'/', '/index.html', '/app.js', '/feeds.js', '/style.css', '/api/reading-state'} or request.url.path.startswith('/api/feeds') or request.url.path.startswith('/api/books') and not request.url.path.endswith(('/file', '/clip')):
         response.headers['Cache-Control'] = 'no-store'
@@ -254,6 +259,7 @@ def save_highlights(book, receipt=None):
     if cached:
         snapshot = {**cached[1], 'highlights': copy.deepcopy(book['highlights'])}
         book_cache[path] = ((cached[0][0], file_key(path / 'highlights.json')), snapshot)
+    readwise.wake.set()  # Uploads happen on the Readwise worker, never here.
 
 
 def merge_highlight_group(book, group):
@@ -1513,6 +1519,60 @@ def import_episode(book, item, note):
                 raise InterruptedError('Stopping')
             directory.rename(folder(book['id']))
     queue_publication(load(book['id']))
+
+# ---- Readwise: optional one-way upload of highlights ----
+
+def readwise_records():
+    """Every book's highlights, with only the details Readwise needs."""
+    records = []
+    with lock:
+        for path in sorted(DATA.glob('*/book.json')):
+            try:
+                # Most books have no highlights; skip them without reading their text.
+                saved = json.loads((path.parent / 'highlights.json').read_text())
+                if not (saved['highlights'] if isinstance(saved, dict) else saved):
+                    continue
+            except (OSError, ValueError, KeyError):
+                pass
+            try:
+                book = load(path.parent.name)
+            except HTTPException:
+                continue
+            if not book['highlights']:
+                continue
+            records.append({'id': book['id'], 'title': book['title'], 'author': book.get('author', ''),
+                            'highlights': book['highlights'],
+                            'chapters': [{'pages': c.get('pages', [])} for c in book['chapters']]})
+    return records
+
+readwise = ReadwiseSync(lambda: DATA / 'readwise', readwise_records)
+
+class ReadwiseSettings(BaseModel):
+    # The key is write-only: never returned by a settings/status endpoint.
+    token: str | None = Field(default=None, repr=False)
+    enabled: bool | None = None
+
+@app.get('/api/integrations/readwise')
+def readwise_status():
+    return readwise.status()
+
+@app.put('/api/integrations/readwise')
+def configure_readwise(req: ReadwiseSettings):
+    try:
+        readwise.configure(req.token, req.enabled)
+    except ReadwiseError as exc:
+        raise HTTPException(exc.status, str(exc)) from None
+    return readwise.status()
+
+@app.delete('/api/integrations/readwise')
+def disconnect_readwise():
+    readwise.disconnect()
+    return readwise.status()
+
+@app.post('/api/integrations/readwise/sync')
+def sync_readwise():
+    readwise.wake.set()
+    return readwise.status()
 
 def silence():
     out = io.BytesIO()

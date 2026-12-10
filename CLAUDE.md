@@ -27,6 +27,11 @@ as that chapter's `0-<voice>.wav` and timing JSON, so playback, highlights and
 packaging treat it like narrated text. `data/feeds.json` holds subscriptions;
 entry bodies are not stored. `dist/feeds.js` is the self-contained Feeds UI.
 
+`readwise_sync.py` is an optional one-way upload of highlights to Readwise,
+run by its own worker so saving a highlight never waits on the network. The API
+key is write-only and lives in `data/readwise/` with private permissions; never
+return or log it. `dist/readwise.js` is its settings dialog.
+
 `ios/Margin/` contains the SwiftUI/UIKit app, API, native playback/downloads, and
 persistent client state. `ios/Package.swift` exposes the dependency-free core for
 tests. The full native project is `ios/Margin.xcodeproj`, scheme `Margin`.
