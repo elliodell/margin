@@ -153,3 +153,6 @@ body[data-page="library"][data-has-player="true"] #toast{bottom:220px}
 .feed-error{font-size:13px;color:#a03a2c}
 p.feed-error{margin:0;padding:0 22px 12px}
 @media(max-width:650px){#feed-form{flex-direction:column}.feed-item{flex-direction:column}.feed-item-action{align-items:flex-start;max-width:none;text-align:left}}
+#readwise-dialog{width:min(540px,calc(100vw - 28px));max-height:85vh;padding:24px;border:1px solid var(--border);border-radius:16px;background:#fafaf8;color:var(--ink);overflow:auto}
+#readwise-dialog::backdrop{background:#25273588}#readwise-dialog p{line-height:1.6}#readwise-dialog form{display:grid;gap:12px;margin:24px 0}#readwise-token{width:100%;box-sizing:border-box;padding:12px;border:1px solid var(--border);border-radius:8px;font:inherit}
+.readwise-toggle{display:flex;align-items:center;gap:10px}.readwise-actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:20px}#readwise-error,#readwise-problem{color:#a23333}

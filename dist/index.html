@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Margin — Listen. Keep what matters.</title><meta name="theme-color" content="#252735"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="manifest" href="/manifest.webmanifest"><meta name="description" content="A self-hosted reader for books, articles and podcasts with synchronized audio highlights."><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%23222430'/%3E%3Cpath d='M12 10v20l8-5 8 5V10z' fill='%23cdf16e'/%3E%3C/svg%3E"><link rel="stylesheet" href="/style.css?v=20261208-feeds"></head><body data-page="library">
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Margin — Listen. Keep what matters.</title><meta name="theme-color" content="#252735"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="manifest" href="/manifest.webmanifest"><meta name="description" content="A self-hosted reader for books, articles and podcasts with synchronized audio highlights."><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%23222430'/%3E%3Cpath d='M12 10v20l8-5 8 5V10z' fill='%23cdf16e'/%3E%3C/svg%3E"><link rel="stylesheet" href="/style.css?v=20261210-readwise"></head><body data-page="library">
 <header>
   <div class="header-home"><button id="back-library" aria-label="Back to library" hidden>← Library</button><a class="brand" id="home" href="#/library">▥ <strong>margin</strong><span>YOUR BOOKS, OUT LOUD</span></a></div>
   <span class="local">On this Mac · Private library</span>
@@ -8,7 +8,7 @@
   <main class="library" id="library-page" aria-labelledby="library-title">
     <div class="library-heading">
       <div><span class="eyebrow">YOUR BOOKS</span><div class="section-head"><h1 id="library-title" tabindex="-1">Library</h1><span id="book-count">0</span></div><p class="subtle">Most recently played first. Reading progress syncs with your other devices.</p></div>
-      <div class="library-actions"><label class="upload primary" for="file">＋ Import book<input id="file" type="file" accept=".epub,.pdf,application/epub+zip,application/pdf" hidden></label><button class="text-button" id="demo">Try a sample book</button></div>
+      <div class="library-actions"><label class="upload primary" for="file">＋ Import book<input id="file" type="file" accept=".epub,.pdf,application/epub+zip,application/pdf" hidden></label><button class="text-button" id="demo">Try a sample book</button><button class="text-button" type="button" id="readwise-settings" aria-haspopup="dialog">Sync to Readwise</button></div>
     </div>
     <p class="drop-hint">Or drop an EPUB or PDF anywhere on this page.</p><div id="books"></div>
     <section id="archive-section" class="archive-section" hidden><div class="section-head"><h2>Archived</h2><span id="archive-count">0</span></div><div id="archived-books"></div></section>
@@ -34,6 +34,20 @@
 <div class="edit-preview-head"><strong id="edit-duration"></strong><button type="button" id="edit-preview">▶ Preview clip</button></div><blockquote id="edit-passage"></blockquote>
 <p id="edit-error" role="alert"></p><div class="edit-actions"><button type="button" id="edit-cancel">Cancel</button><button type="submit" id="edit-save" class="primary">Save changes</button></div>
 </form><audio id="edit-audio" preload="metadata" crossorigin="anonymous"></audio></dialog>
+<dialog id="readwise-dialog" aria-labelledby="readwise-title">
+<div class="contents-header"><h2 id="readwise-title">Readwise</h2><button id="readwise-close" type="button" aria-label="Close Readwise settings">×</button></div>
+<p>Send existing and new highlights, notes, and book details to Readwise automatically. Offline highlights upload after they sync to your Mac. Keep your Mac awake and online.</p>
+<form id="readwise-form">
+<a href="https://readwise.io/access_token" target="_blank" rel="noopener noreferrer">Get your Readwise API key ↗</a>
+<label for="readwise-token">Readwise API key</label><input id="readwise-token" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="512" placeholder="Readwise API key" required>
+<p class="subtle">Stored privately on your Mac. This connection is shared with your Margin devices.</p>
+<button id="readwise-connect" class="primary" type="submit">Connect Readwise</button>
+</form>
+<p id="readwise-summary" role="status"></p><p id="readwise-last" class="subtle"></p>
+<div id="readwise-connection" hidden><label class="readwise-toggle"><input id="readwise-enabled" type="checkbox"> Automatically upload highlights</label><div class="readwise-actions"><button id="readwise-upload" type="button">Upload now</button><button id="readwise-disconnect" type="button">Disconnect Readwise</button></div></div>
+<p id="readwise-problem" role="status"></p><p id="readwise-error" role="alert"></p>
+<p class="subtle">Edits to exported passages and notes upload automatically. Deleting in Margin keeps the copy in Readwise. Very long passages appear as consecutive highlights.</p>
+</dialog>
 <div id="file-drop" role="status" aria-live="polite" hidden><div><span aria-hidden="true">＋</span><h2 id="file-drop-title">Drop your EPUB or PDF here</h2><p id="file-drop-help">Add it to your library and generate audio automatically.</p><small>One EPUB or PDF at a time · Up to 50 MB</small></div></div>
-<div id="selection-menu" role="toolbar" aria-label="Selected text" hidden><button id="selection-highlight" type="button" title="Highlight selected text (H)"><span aria-hidden="true">▰</span> Highlight</button><button id="selection-dismiss" type="button" aria-label="Dismiss selection menu">×</button></div><script src="/offline-store.js?v=20261208-feeds"></script><script src="/offline.js?v=20261208-feeds"></script><script src="/reader.js?v=20261208-feeds"></script><script type="module" src="/app.js?v=20261208-feeds"></script><script type="module" src="/feeds.js?v=20261208-feeds"></script></body></html>
+<div id="selection-menu" role="toolbar" aria-label="Selected text" hidden><button id="selection-highlight" type="button" title="Highlight selected text (H)"><span aria-hidden="true">▰</span> Highlight</button><button id="selection-dismiss" type="button" aria-label="Dismiss selection menu">×</button></div><script src="/offline-store.js?v=20261210-readwise"></script><script src="/offline.js?v=20261210-readwise"></script><script src="/reader.js?v=20261210-readwise"></script><script type="module" src="/app.js?v=20261210-readwise"></script><script type="module" src="/feeds.js?v=20261210-readwise"></script><script type="module" src="/readwise.js?v=20261210-readwise"></script></body></html>
 

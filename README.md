@@ -11,6 +11,7 @@ passages worth keeping with one tap. It is an open-source take on
 - 📚 **Books**: bring an EPUB or PDF and listen, with the text following along.
 - 📡 **Feeds**: follow any podcast, blog or newsletter by its RSS feed.
 - ✨ **Highlights**: tap once to keep what you just heard, text and audio.
+- 🔁 **Readwise**: send your highlights to Readwise automatically.
 - 📱 **Your phone**: pick up where you left off, even offline.
 
 ## Get started
@@ -30,6 +31,7 @@ to hear it straight away.
 
 - [Follow feeds and podcasts](docs/feeds.md)
 - [Use Margin on your phone](docs/phone.md)
+- [Sync highlights to Readwise](docs/readwise.md)
 - [Your data and backups](docs/data.md)
 - [Contribute to Margin](docs/development.md)
 
